@@ -19,18 +19,14 @@ use crate::{
 pub struct ResourceWindow;
 
 impl ResourceWindow {
-    /// Из скольких клеток одного типа биома выбирается одна с ресурсом.
     pub const COMMON: usize = 3;
 }
 
 pub struct RareSpawn;
 
 impl RareSpawn {
-    /// Одна редкая находка на столько клеток суши.
     pub const TILES_PER_RESOURCE: usize = 20;
-    /// Жёсткий потолок на всю карту.
     pub const MAX_TOTAL: usize = 16;
-    /// Минимальное расстояние между двумя редкими ресурсами (в клетках).
     pub const MIN_DISTANCE: usize = 8;
 }
 
@@ -44,8 +40,8 @@ impl ResourceMap {
         let size = config.terrain_size;
         let mut map: Vec<Option<ResourceType>> = vec![None; size * size];
 
-        // Сначала обычные (порядок вызовов важен для детерминизма seed),
-        // потом редкие: они не меняют раскладку обычных.
+        // First the common ones (the order of calls matters for seed determinism),
+        // then the rare ones: they do not alter the layout of the common ones.
         generate_common(&mut map, terrain, buildings, size, &mut rng);
         generate_rare(&mut map, terrain, buildings, size, &mut rng);
 
@@ -53,7 +49,7 @@ impl ResourceMap {
     }
 }
 
-// ───────────── Обычные: еда / золото / наука по биому ─────────────
+// Common: food / gold / science per biome
 
 fn generate_common(
     map: &mut [Option<ResourceType>],
@@ -103,13 +99,11 @@ fn place_common(
     let Some((row, col)) = window
         .iter()
         .copied()
-        .find(|&(row, col)| buildings.is_some(row, col))
+        .find(|&(row, col)| !buildings.is_some(row, col))
     else {
         return;
     };
 
-    // Владелец берётся из биома именно выбранной клетки,
-    // поэтому чужие цвета на поле другой расы больше не попадают.
     let biome = terrain.get_biome(row, col);
     let Some(kind) = common_kind_for_biome(biome.biome_type) else {
         return;
@@ -126,7 +120,7 @@ fn place_common(
     }));
 }
 
-// ───────────── Редкие: свитки ─────────────
+// Rare: scrolls
 
 fn generate_rare(
     map: &mut [Option<ResourceType>],
@@ -135,8 +129,8 @@ fn generate_rare(
     size: usize,
     rng: &mut ChaCha8Rng,
 ) {
-    // 1. Кандидаты: суша без ресурса. Сначала нейтральные земли
-    //    (вне биомов игроков), чтобы свитки подталкивали к исследованию.
+    // 1. Candidates: land without resources. Start with neutral territories
+    //    (outside of player biomes) so that scrolls encourage exploration.
     let mut land_count = 0;
     let mut candidates = Vec::new();
 
@@ -158,16 +152,17 @@ fn generate_rare(
         }
     }
 
-    // 2. Сколько всего: пропорционально суше, но не больше потолка.
+    // 2. Total amount: proportional to the dry matter, but not exceeding the upper limit.
     let target = (land_count / RareSpawn::TILES_PER_RESOURCE).clamp(1, RareSpawn::MAX_TOTAL);
 
-    // 3. Детерминированное перемешивание (Fisher–Yates).
+    // 3. Deterministic shuffling (Fisher–Yates).
+
     for i in (1..candidates.len()).rev() {
         let j = rng.random_range(0..=i);
         candidates.swap(i, j);
     }
 
-    // 4. Берём кандидатов подряд, пропуская тех, кто слишком близко к уже выбранным.
+    // 4. Take candidates one by one, skipping those that are too close to the ones already selected.
     let mut placed: Vec<(usize, usize)> = Vec::new();
 
     for (row, col) in candidates {
@@ -208,7 +203,7 @@ fn pick_rare_kind(rng: &mut ChaCha8Rng) -> RareKind {
     RareKind::ALL[0]
 }
 
-/// Центр карты считается спорной зоной: свитки там в два раза сильнее.
+/// The center of the map is considered a contested zone: scrolls are twice as powerful there.
 fn rare_power(kind: RareKind, row: usize, col: usize, size: usize) -> u32 {
     let center = size / 2;
     let dist = row.abs_diff(center).max(col.abs_diff(center));
