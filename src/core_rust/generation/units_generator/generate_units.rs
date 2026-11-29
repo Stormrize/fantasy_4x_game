@@ -1,12 +1,7 @@
 use crate::core_rust::generation::races_generation::capitals_generation::CapitalsPos;
 use crate::world::components::{Id, PlayerRace};
 use crate::world::game_configs::GenerationConfig;
-use crate::world::game_resources::data::biome::BiomeType;
 use crate::world::game_resources::data::unit::UnitType;
-use crate::world::game_resources::terrain_map::TerrainMap;
-use rand::SeedableRng;
-use rand::prelude::SliceRandom;
-use rand_chacha::ChaCha8Rng;
 use serde::Deserialize;
 
 #[derive(Deserialize, Debug, Clone)]
@@ -23,6 +18,7 @@ pub struct UnitsMapNoBevy {
 }
 
 impl UnitsMapNoBevy {
+    #[cfg(false)]
     pub fn new(
         config: &GenerationConfig,
         capital_coord: &CapitalsPos,
@@ -71,6 +67,29 @@ impl UnitsMapNoBevy {
             }
         }
 
+        Self {
+            units: data,
+            size: terrain_size,
+        }
+    }
+
+    pub fn new(config: &GenerationConfig, capital_coord: &CapitalsPos) -> Self {
+        let terrain_size = config.terrain_size;
+        let mut data: Vec<Option<Unit>> = vec![None; terrain_size * terrain_size];
+        let map = &capital_coord.data;
+
+        for ((id, player_race), coord) in map {
+            let x = coord.0 as i32 as usize;
+            let y = coord.1 as i32 as usize;
+
+            let index = x * terrain_size + y;
+
+            data[index] = Some(Unit {
+                id: *id,
+                player_race: player_race.clone(),
+                unit_type: UnitType::Helper,
+            });
+        }
         Self {
             units: data,
             size: terrain_size,
