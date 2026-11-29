@@ -7,9 +7,6 @@ pub type Food = u16;
 pub type Science = u16;
 pub type Mana = u16;
 
-pub const CAPITAL_CONTROL_RADIUS: usize = 2;
-pub const BUILDING_SEE_RADIUS: usize = 3;
-
 #[derive(Component, Serialize, Deserialize, Clone, Debug, Eq, PartialEq, Hash)]
 pub struct PlayerRace(pub SmolStr);
 
@@ -61,12 +58,12 @@ pub struct Cost {
 #[derive(Deserialize, Serialize, Debug, Default, Clone, Copy)]
 #[repr(u8)]
 pub enum MapSize {
-    Tiny = 8,
+    Tiny = 11,
     Small = 16,
     #[default]
-    Medium = 32,
-    Big = 64,
-    Large = 128,
+    Medium = 24,
+    Big = 36,
+    Large = 50,
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, Default)]

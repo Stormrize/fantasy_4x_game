@@ -1,15 +1,12 @@
 use noise::{NoiseFn, Perlin};
 use voronoice::Point;
 
+use crate::core_rust::generation::{
+    races_generation::capitals_generation::{CapitalCoord, CapitalsPos},
+    terrain_generator::PerlinPlaceholder,
+};
 use crate::world::components::{Id, PlayerRace};
 use crate::world::game_configs::GenerationConfig;
-use crate::{
-    core_rust::generation::{
-        races_generation::capitals_generation::{CapitalCoord, CapitalsPos},
-        terrain_generator::PerlinPlaceholder,
-    },
-    world::components::CAPITAL_CONTROL_RADIUS,
-};
 
 pub struct PlayerInfluenceCell {
     pub player_id: Id,
@@ -66,6 +63,7 @@ impl PlayerInfluenceMap {
         let noise_scale = config.noise_scale as f64;
         let noise_strength = config.noise_strength as f64;
 
+        let radius = 1;
         for row in 0..terrain_size {
             for col in 0..terrain_size {
                 let capital_index = nearest_capital_index_noisy(
@@ -79,7 +77,7 @@ impl PlayerInfluenceMap {
                 let tile_index = row * terrain_size + col;
                 let capital = cells[capital_index].capital;
 
-                if is_within_radius(row, col, capital, CAPITAL_CONTROL_RADIUS) {
+                if is_within_radius(row, col, capital, radius) {
                     map[tile_index] = Some(cells[capital_index].player_id);
                 }
 

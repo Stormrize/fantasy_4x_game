@@ -1,6 +1,6 @@
 use crate::{
     core_rust::generation::races_generation::generate_cities::BuildingMapNoBevy,
-    world::{components::CAPITAL_CONTROL_RADIUS, game_resources::terrain_map::TerrainMap},
+    world::game_resources::terrain_map::TerrainMap,
 };
 
 impl TerrainMap {
@@ -10,7 +10,7 @@ impl TerrainMap {
             return;
         }
 
-        let radius = CAPITAL_CONTROL_RADIUS as isize;
+        let radius = 1;
 
         for (index, building) in buildings.buildings.iter().enumerate() {
             let Some(building) = building else {

@@ -2,7 +2,6 @@ use bevy::math::IVec2;
 
 use crate::game::events::action_messages::RevealSource;
 use crate::game::game_logic_plugin::action::action_systems::{ActionCtx, tile};
-use crate::world::components::BUILDING_SEE_RADIUS;
 use crate::world::game_resources::data::resource::RareKind;
 
 /// Updates fog around `center`.
@@ -29,17 +28,17 @@ pub fn fog_update(ctx: &mut ActionCtx, center: IVec2, source: RevealSource, full
                 .reveal_area(x, y, radius, owner, local_id, true, full);
         }
         RevealSource::Building => {
-            let Some(owner) = ctx
+            let Some((owner, see_radius)) = ctx
                 .buildings_map
                 .get(x, y)
                 .and_then(|e| ctx.buildings.get(e).ok())
-                .map(|(id, ..)| *id)
+                .map(|(id, _, _, level, levels)| (*id, levels.stats(*level).see_radius()))
             else {
                 return;
             };
             ctx.fog_map.clear_visibility();
             ctx.fog_map
-                .reveal_area(x, y, BUILDING_SEE_RADIUS, owner, local_id, true, full);
+                .reveal_area(x, y, see_radius as usize, owner, local_id, true, full);
         }
         RevealSource::RevealScroll => {
             // Uses up one scroll of the current player (replaces the old `reveal_map` system).

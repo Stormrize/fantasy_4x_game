@@ -84,8 +84,15 @@ pub struct BuildingUtility {
     pub spawn_capacity: u16,
 }
 
+#[derive(Deserialize, Debug, Clone, Copy)]
+pub struct InfluenceRadius {
+    control_radius: u16,
+    see_radius: u16,
+}
+
 #[derive(Deserialize, Debug, Clone)]
 pub struct BuildingLevelStats {
+    influence_radius: InfluenceRadius, // 32
     combat_stats: BuildingStats,       // 32
     yields: Yields,                    // 64
     economy: Cost,                     // 32
@@ -113,6 +120,12 @@ impl BuildingLevelStats {
     }
     pub fn science(&self) -> Science {
         self.yields.science
+    }
+    pub fn control_radius(&self) -> u16 {
+        self.influence_radius.control_radius
+    }
+    pub fn see_radius(&self) -> u16 {
+        self.influence_radius.see_radius
     }
 }
 
@@ -155,6 +168,8 @@ impl BuildingData {
 
 #[allow(clippy::too_many_arguments)]
 const fn level(
+    control_radius: u16,
+    see_radius: u16,
     health: u16,
     defense: u16,
     gold: Gold,
@@ -166,6 +181,10 @@ const fn level(
     spawn_capacity: u16,
 ) -> BuildingLevelStats {
     BuildingLevelStats {
+        influence_radius: InfluenceRadius {
+            control_radius,
+            see_radius,
+        },
         combat_stats: BuildingStats { health, defense },
         yields: Yields {
             gold,
@@ -198,27 +217,27 @@ pub struct Building {
 pub const CAPITAL: BuildingData = BuildingData {
     building_type: BuildingType::Capital,
     levels: Levels([
-        level(400, 100, 10, 10, 2, 50, 0, 5, 0),
-        level(650, 250, 25, 25, 4, 80, 0, 10, 0),
-        level(1000, 450, 40, 25, 8, 115, 0, 20, 0),
+        level(1, 2, 400, 100, 10, 10, 2, 50, 0, 5, 0),
+        level(2, 3, 650, 250, 25, 25, 4, 80, 0, 10, 0),
+        level(3, 4, 1000, 450, 40, 25, 8, 115, 0, 20, 0),
     ]),
 };
 
 pub const CAPTURED_CITY: BuildingData = BuildingData {
     building_type: BuildingType::CapturedCity,
     levels: Levels([
-        level(250, 50, 4, 2, 1, 35, 0, 2, 0),
-        level(450, 140, 10, 6, 3, 60, 0, 5, 0),
-        level(700, 260, 20, 12, 5, 90, 0, 10, 0),
+        level(1, 2, 250, 50, 4, 2, 1, 35, 0, 2, 0),
+        level(2, 3, 450, 140, 10, 6, 3, 60, 0, 5, 0),
+        level(3, 4, 700, 260, 20, 12, 5, 90, 0, 10, 0),
     ]),
 };
 
 pub const BARBARIAN_CITY: BuildingData = BuildingData {
     building_type: BuildingType::BarbarianCity,
     levels: Levels([
-        level(300, 60, 5, 0, 0, 35, 0, 0, 0),
-        level(450, 150, 15, 0, 0, 60, 0, 0, 0),
-        level(600, 230, 30, 0, 0, 90, 0, 0, 0),
+        level(1, 2, 300, 60, 5, 0, 0, 35, 0, 0, 0),
+        level(2, 3, 450, 150, 15, 0, 0, 60, 0, 0, 0),
+        level(3, 4, 600, 230, 30, 0, 0, 90, 0, 0, 0),
     ]),
 };
 
@@ -226,11 +245,11 @@ pub const SPAWNING_BUILDING: BuildingData = BuildingData {
     building_type: BuildingType::SpawningBuilding,
     levels: Levels([
         // можно спавнить Master Unitов
-        level(100, 20, 0, 0, 0, 15, 5, 0, 1),
+        level(0, 2, 100, 20, 0, 0, 0, 15, 5, 0, 1),
         // можно спавнить Holy юнитов
-        level(200, 80, 0, 0, 0, 30, 8, 0, 1),
+        level(0, 1, 200, 80, 0, 0, 0, 30, 8, 0, 1),
         // можно больше за раз спавнить
-        level(400, 200, 0, 0, 0, 55, 15, 0, 2),
+        level(0, 2, 400, 200, 0, 0, 0, 55, 15, 0, 2),
     ]),
 };
 
@@ -238,9 +257,9 @@ pub const SPAWNING_BUILDING: BuildingData = BuildingData {
 pub const HOUSE: BuildingData = BuildingData {
     building_type: BuildingType::House,
     levels: Levels([
-        level(80, 10, 0, 0, 0, 10, 1, 5, 0),
-        level(160, 30, 0, 0, 0, 25, 2, 12, 0),
-        level(300, 60, 0, 0, 0, 50, 4, 20, 0),
+        level(0, 0, 80, 10, 0, 0, 0, 10, 1, 5, 0),
+        level(0, 0, 160, 30, 0, 0, 0, 25, 2, 12, 0),
+        level(0, 0, 300, 60, 0, 0, 0, 50, 4, 20, 0),
     ]),
 };
 
@@ -248,9 +267,9 @@ pub const HOUSE: BuildingData = BuildingData {
 pub const MEDIUM_BUILDING: BuildingData = BuildingData {
     building_type: BuildingType::MediumBuilding,
     levels: Levels([
-        level(120, 25, 5, 0, 0, 20, 2, 0, 0),
-        level(250, 70, 12, 0, 0, 40, 4, 0, 0),
-        level(450, 140, 24, 0, 0, 75, 7, 0, 0),
+        level(0, 0, 120, 25, 5, 0, 0, 20, 2, 0, 0),
+        level(0, 0, 250, 70, 12, 0, 0, 40, 4, 0, 0),
+        level(0, 0, 450, 140, 24, 0, 0, 75, 7, 0, 0),
     ]),
 };
 
@@ -258,9 +277,9 @@ pub const MEDIUM_BUILDING: BuildingData = BuildingData {
 pub const LARGE_BUILDING: BuildingData = BuildingData {
     building_type: BuildingType::LargeBuilding,
     levels: Levels([
-        level(200, 40, 10, 0, 0, 35, 4, 0, 0),
-        level(400, 100, 24, 0, 0, 65, 8, 0, 0),
-        level(700, 180, 50, 0, 0, 115, 14, 0, 0),
+        level(0, 0, 200, 40, 10, 0, 0, 35, 4, 0, 0),
+        level(0, 0, 400, 100, 24, 0, 0, 65, 8, 0, 0),
+        level(0, 0, 700, 180, 50, 0, 0, 115, 14, 0, 0),
     ]),
 };
 
@@ -268,8 +287,8 @@ pub const LARGE_BUILDING: BuildingData = BuildingData {
 pub const RESEARCH_CENTER: BuildingData = BuildingData {
     building_type: BuildingType::ResearchCenter,
     levels: Levels([
-        level(100, 20, 0, 0, 5, 30, 4, 0, 0),
-        level(220, 60, 0, 0, 14, 60, 8, 0, 0),
-        level(400, 120, 0, 0, 30, 105, 14, 0, 0),
+        level(0, 0, 100, 20, 0, 0, 5, 30, 4, 0, 0),
+        level(0, 0, 220, 60, 0, 0, 14, 60, 8, 0, 0),
+        level(0, 0, 400, 120, 0, 0, 30, 105, 14, 0, 0),
     ]),
 };
