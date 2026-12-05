@@ -39,6 +39,19 @@ pub struct RawRaceData {
     pub visual_path: String,
     pub unit_data: String,
     pub building_data: String,
+    // skill icons
+    pub damage_dealer_icons: Vec<String>,
+    pub support_icons: Vec<String>,
+    pub skill_icons: Vec<String>,
+    // gather icon
+    pub helper_gather: String,
+    // building icons
+    pub house: String,
+    pub medium_building: String,
+    pub large_building: String,
+    pub spawning_building: String,
+    pub research_center: String,
+    pub unique_building: String,
 }
 
 // registry
@@ -66,6 +79,31 @@ fn start_loading_races(
             visual_path: data.visual_path,
             unit_data_path: data.unit_data,
             building_data_path: data.building_data,
+            damage_dealer_icons: data
+                .damage_dealer_icons
+                .iter()
+                .map(|icon_path| asset_server.load(icon_path))
+                .collect::<Vec<_>>(),
+
+            support_icons: data
+                .support_icons
+                .iter()
+                .map(|icon_path| asset_server.load(icon_path))
+                .collect::<Vec<_>>(),
+
+            skill_icons: data
+                .skill_icons
+                .iter()
+                .map(|icon_path| asset_server.load(icon_path))
+                .collect::<Vec<_>>(),
+
+            helper_gather: asset_server.load(&data.helper_gather),
+            house: asset_server.load(&data.house),
+            medium_building: asset_server.load(&data.medium_building),
+            large_building: asset_server.load(&data.large_building),
+            spawning_building: asset_server.load(&data.spawning_building),
+            research_center: asset_server.load(&data.research_center),
+            unique_building: asset_server.load(&data.unique_building),
         };
 
         races_ui_registry

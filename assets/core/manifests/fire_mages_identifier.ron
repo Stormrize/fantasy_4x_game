@@ -5,4 +5,31 @@
     visual_path: "core/races/fire_mages/visual.ron",
     unit_data: "core/races/fire_mages/units_data.ron",
     building_data: "core/races/fire_mages/building_data.ron",
+
+    //skill icons
+    damage_dealer_icons: [
+        "core/races/fire_mages/assets/skill_icons/shield_slam.png",
+        "core/races/fire_mages/assets/skill_icons/raise_skeleton.png",
+        "core/races/fire_mages/assets/skill_icons/bone_armor.png",
+        "core/races/fire_mages/assets/skill_icons/death_coil.png",
+    ],
+    support_icons: [
+        "core/races/fire_mages/assets/skill_icons/hamstring_cleave.png",
+        "core/races/fire_mages/assets/skill_icons/void_blink.png",
+        "core/races/fire_mages/assets/skill_icons/whirlwind_slash.png",
+        "core/races/fire_mages/assets/skill_icons/curse_nova.png",
+    ],
+    skill_icons: [
+        "core/races/fire_mages/assets/skill_icons/hellfire_orb.png",
+        "core/races/fire_mages/assets/skill_icons/soul_drain.png",
+        "core/races/fire_mages/assets/skill_icons/doom_brand.png",
+        "core/races/fire_mages/assets/skill_icons/blood_sacrifice.png",
+    ],
+    helper_gather: "core/races/fire_mages/assets/skill_icons/blood_thrust.png",
+    house: "core/races/fire_mages/assets/building_icons/house.png",
+    medium_building: "core/races/fire_mages/assets/building_icons/medium_building.png",
+    large_building: "core/races/fire_mages/assets/building_icons/large_building.png",
+    spawning_building: "core/races/fire_mages/assets/building_icons/spawning_building.png",
+    research_center: "core/races/fire_mages/assets/building_icons/research_center.png",
+    unique_building: "core/races/fire_mages/assets/building_icons/unique_building.png",
 )

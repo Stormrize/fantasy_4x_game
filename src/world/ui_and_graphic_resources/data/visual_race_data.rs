@@ -1,6 +1,7 @@
 use bevy::asset::{Handle, UntypedHandle};
 use bevy::pbr::StandardMaterial;
 use bevy::world_serialization::WorldAsset;
+
 #[derive(Debug, Clone)]
 pub struct RaceAssets {
     pub biomes: [Handle<StandardMaterial>; 4],
@@ -14,33 +15,12 @@ pub struct RaceAssets {
 
 impl RaceAssets {
     pub fn handles(&self) -> impl Iterator<Item = UntypedHandle> {
-        [
-            self.biomes[0].clone().untyped(),
-            self.biomes[1].clone().untyped(),
-            self.biomes[2].clone().untyped(),
-            self.biomes[3].clone().untyped(),
-            self.resources[0].clone().untyped(),
-            self.resources[1].clone().untyped(),
-            self.resources[2].clone().untyped(),
-            self.resources[3].clone().untyped(),
-            self.resources[4].clone().untyped(),
-            self.resources[5].clone().untyped(),
-            self.resources[6].clone().untyped(),
-            self.buildings[0].clone().untyped(),
-            self.buildings[1].clone().untyped(),
-            self.buildings[2].clone().untyped(),
-            self.buildings[3].clone().untyped(),
-            self.buildings[4].clone().untyped(),
-            self.buildings[5].clone().untyped(),
-            self.buildings[6].clone().untyped(),
-            self.buildings[7].clone().untyped(),
-            self.buildings[8].clone().untyped(),
-            self.units[0].clone().untyped(),
-            self.units[1].clone().untyped(),
-            self.units[2].clone().untyped(),
-            self.units[3].clone().untyped(),
-        ]
-        .into_iter()
+        self.biomes
+            .iter()
+            .map(|h| h.clone().untyped())
+            .chain(self.resources.iter().map(|h| h.clone().untyped()))
+            .chain(self.buildings.iter().map(|h| h.clone().untyped()))
+            .chain(self.units.iter().map(|h| h.clone().untyped()))
     }
 
     pub fn get_biome(&self, index: usize) -> Handle<StandardMaterial> {

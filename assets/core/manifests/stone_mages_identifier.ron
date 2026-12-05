@@ -5,4 +5,31 @@
     visual_path: "core/races/stone_mages/visual.ron",
     unit_data: "core/races/stone_mages/units_data.ron",
     building_data: "core/races/stone_mages/building_data.ron",
+
+    //skill icons
+    damage_dealer_icons: [
+        "core/races/stone_mages/assets/skill_icons/raise_skeleton.png",
+        "core/races/stone_mages/assets/skill_icons/hamstring_cleave.png",
+        "core/races/stone_mages/assets/skill_icons/blood_thrust.png",
+        "core/races/stone_mages/assets/skill_icons/shield_slam.png",
+    ],
+    support_icons: [
+        "core/races/stone_mages/assets/skill_icons/death_coil.png",
+        "core/races/stone_mages/assets/skill_icons/execution_strike.png",
+        "core/races/stone_mages/assets/skill_icons/plague_eruption.png",
+        "core/races/stone_mages/assets/skill_icons/shadow_step.png",
+    ],
+    skill_icons: [
+        "core/races/stone_mages/assets/skill_icons/piercing_shot.png",
+        "core/races/stone_mages/assets/skill_icons/void_blink.png",
+        "core/races/stone_mages/assets/skill_icons/bone_armor.png",
+        "core/races/stone_mages/assets/skill_icons/grasp_of_abyss.png",
+    ],
+    helper_gather: "core/races/stone_mages/assets/skill_icons/doom_brand.png",
+    house: "core/races/stone_mages/assets/building_icons/house.png",
+    medium_building: "core/races/stone_mages/assets/building_icons/medium_building.png",
+    large_building: "core/races/stone_mages/assets/building_icons/large_building.png",
+    spawning_building: "core/races/stone_mages/assets/building_icons/spawning_building.png",
+    research_center: "core/races/stone_mages/assets/building_icons/research_center.png",
+    unique_building: "core/races/stone_mages/assets/building_icons/unique_building.png",
 )

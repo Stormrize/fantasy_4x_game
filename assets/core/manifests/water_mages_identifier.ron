@@ -4,5 +4,32 @@
     ui_icon_path: "core/races/water_mages/assets/water_mage_icon.png",
     visual_path: "core/races/water_mages/visual.ron",
     unit_data: "core/races/water_mages/units_data.ron",
-    building_data: "core/races/water_mages/building_data.ron"
+    building_data: "core/races/water_mages/building_data.ron",
+
+    //skill icons
+    damage_dealer_icons: [
+        "core/races/water_mages/assets/skill_icons/doom_brand.png",
+        "core/races/water_mages/assets/skill_icons/blood_sacrifice.png",
+        "core/races/water_mages/assets/skill_icons/hamstring_cleave.png",
+        "core/races/water_mages/assets/skill_icons/plague_eruption.png",
+    ],
+    support_icons: [
+        "core/races/water_mages/assets/skill_icons/shadow_step.png",
+        "core/races/water_mages/assets/skill_icons/hellfire_orb.png",
+        "core/races/water_mages/assets/skill_icons/death_coil.png",
+        "core/races/water_mages/assets/skill_icons/curse_nova.png",
+    ],
+    skill_icons: [
+        "core/races/water_mages/assets/skill_icons/venom_strike.png",
+        "core/races/water_mages/assets/skill_icons/grasp_of_abyss.png",
+        "core/races/water_mages/assets/skill_icons/void_blink.png",
+        "core/races/water_mages/assets/skill_icons/blood_thrust.png",
+    ],
+    helper_gather: "core/races/water_mages/assets/skill_icons/whirlwind_slash.png",
+    house: "core/races/water_mages/assets/building_icons/house.png",
+    medium_building: "core/races/water_mages/assets/building_icons/medium_building.png",
+    large_building: "core/races/water_mages/assets/building_icons/large_building.png",
+    spawning_building: "core/races/water_mages/assets/building_icons/spawning_building.png",
+    research_center: "core/races/water_mages/assets/building_icons/research_center.png",
+    unique_building: "core/races/water_mages/assets/building_icons/unique_building.png",
 )
