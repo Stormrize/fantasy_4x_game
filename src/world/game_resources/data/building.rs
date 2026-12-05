@@ -267,9 +267,9 @@ pub const HOUSE: BuildingData = BuildingData {
 pub const MEDIUM_BUILDING: BuildingData = BuildingData {
     building_type: BuildingType::MediumBuilding,
     levels: Levels([
-        level(0, 0, 120, 25, 5, 0, 0, 20, 2, 0, 0),
-        level(0, 0, 250, 70, 12, 0, 0, 40, 4, 0, 0),
-        level(0, 0, 450, 140, 24, 0, 0, 75, 7, 0, 0),
+        level(0, 0, 120, 25, 5, 20, 0, 20, 2, 0, 0),
+        level(0, 0, 250, 70, 8, 30, 0, 40, 4, 0, 0),
+        level(0, 0, 450, 140, 314, 50, 0, 75, 7, 0, 0),
     ]),
 };
 

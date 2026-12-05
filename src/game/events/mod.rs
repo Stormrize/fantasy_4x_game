@@ -1,5 +1,5 @@
 use crate::game::events::action_messages::{
-    Action, Clear, Cycle, EndTurn, NewTile, TileClickedEvent, WorldView,
+    Action, Clear, Cycle, NewTile, TileClickedEvent, WorldView,
 };
 use crate::game::events::render_action_messages::{
     RenderAttackEntity, RenderBuildEntity, RenderGatherEntity, RenderMoveEntity,
@@ -34,7 +34,6 @@ impl AppMessageExt for App {
             .add_message::<Action>()
             // general
             .add_message::<WorldView>()
-            .add_message::<EndTurn>()
             // render action messages
             .add_message::<RenderMoveEntity>()
             .add_message::<RenderAttackEntity>()

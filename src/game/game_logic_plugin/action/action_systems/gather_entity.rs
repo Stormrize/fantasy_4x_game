@@ -18,14 +18,17 @@ pub fn gather_entity(ctx: &mut ActionCtx, pos: IVec2) {
         return;
     };
     let helper_id = *helper_id;
-    if helper_id != ctx.turn_manager.current_player.id {
+    let Some(current_player) = ctx.turn_manager.current_player else {
+        return;
+    };
+    if helper_id != current_player.id {
         return;
     }
 
     let Some(resource) = ctx.resource_map.get(x, y).cloned() else {
         return;
     };
-    let multiplier = AiProfile::income_multiplier_for(&ctx.config, ctx.turn_manager.current_player);
+    let multiplier = AiProfile::income_multiplier_for(&ctx.config, current_player);
     let Some(player) = ctx.players.0.iter_mut().find(|p| p.id == helper_id) else {
         return;
     };

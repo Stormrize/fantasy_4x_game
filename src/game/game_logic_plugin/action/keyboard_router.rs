@@ -1,4 +1,4 @@
-use crate::game::events::action_messages::{Action, EndTurn, WorldView};
+use crate::game::events::action_messages::{Action, WorldView};
 use crate::game::game_logic_plugin::components::{AlreadySelectedTile, TileLayer};
 use crate::world::game_configs::GameLogicConfig;
 use bevy::ecs::message::MessageWriter;
@@ -10,7 +10,6 @@ pub fn route_keyboard_actions(
     already_selected_tile: Res<AlreadySelectedTile>,
     game_logic_config: Res<GameLogicConfig>,
     mut actions: MessageWriter<Action>,
-    mut end_turn: MessageWriter<EndTurn>,
     mut world_view: MessageWriter<WorldView>,
 ) {
     // skills
@@ -33,7 +32,9 @@ pub fn route_keyboard_actions(
     let tab_pressed = keyboard_input.just_pressed(KeyCode::Tab);
 
     if space_pressed {
-        end_turn.write(EndTurn(game_logic_config.player));
+        actions.write(Action::EndTurn {
+            player: game_logic_config.player,
+        });
         println!("send end turn");
     } else if tab_pressed {
         world_view.write(WorldView);

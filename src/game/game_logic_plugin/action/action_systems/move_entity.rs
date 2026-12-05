@@ -3,7 +3,7 @@ use crate::game::events::render_action_messages::RenderMoveEntity;
 use crate::game::game_logic_plugin::action::action_systems::fog_update::fog_update;
 use crate::game::game_logic_plugin::action::action_systems::{ActionCtx, tile};
 use crate::game::game_logic_plugin::action::rules::move_rules::{
-    check_move_validity, is_players_turn, is_players_unit,
+    check_move_validity, is_players_unit,
 };
 use crate::world::components::GameMode;
 use bevy::math::IVec2;
@@ -19,24 +19,29 @@ pub fn move_entity(ctx: &mut ActionCtx, from: IVec2, to: IVec2) {
         ctx.clear.write(Clear);
         return;
     };
-    let Ok((id, mut points)) = ctx.movers.get_mut(unit) else {
+    let Ok((_, id, _, mut points)) = ctx.movers.get_mut(unit) else {
         ctx.clear.write(Clear);
         return;
     };
 
-    if !is_players_unit(*id, ctx.turn_manager.current_player) {
+    if !ctx
+        .turn_manager
+        .current_player
+        .is_some_and(|current| is_players_unit(*id, current))
+    {
         println!("Not your race");
         ctx.clear.write(Clear);
         return;
     }
 
-    if !is_players_turn(ctx.config.player, ctx.turn_manager.current_player) {
-        println!("Not your turn");
-        ctx.clear.write(Clear);
-        return;
-    }
-
-    let Some(cost) = check_move_validity(&ctx.cost_grid, &ctx.units_map, points.0, from, to) else {
+    let Some(cost) = check_move_validity(
+        &ctx.cost_grid,
+        &ctx.units_map,
+        points.0,
+        from,
+        to,
+        &ctx.fog_map,
+    ) else {
         println!("Not valid move");
         ctx.clear.write(Clear);
         return;

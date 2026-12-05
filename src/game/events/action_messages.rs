@@ -20,10 +20,6 @@ pub struct NewTile(pub JustSelectedTile);
 #[derive(Message, Debug, Clone)]
 pub struct Clear;
 
-// general
-#[derive(Message)]
-pub struct EndTurn(pub Player);
-
 #[derive(Message)]
 pub struct WorldView;
 
@@ -72,6 +68,10 @@ pub enum Action {
         reveal_source: RevealSource,
         full: bool,
     },
+    EndTurn {
+        player: Player,
+    },
+    UpdateWorld,
 }
 
 #[derive(Debug, Clone, Copy)]

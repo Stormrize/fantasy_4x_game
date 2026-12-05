@@ -24,7 +24,10 @@ fn upgrade_building(ctx: &mut ActionCtx, x: usize, y: usize) {
     let Ok((id, _, _, mut level, levels)) = ctx.buildings.get_mut(entity) else {
         return;
     };
-    if *id != ctx.turn_manager.current_player.id {
+    let Some(current_player) = ctx.turn_manager.current_player else {
+        return;
+    };
+    if *id != current_player.id {
         return;
     }
     let Some(next) = level.next() else {
@@ -53,10 +56,13 @@ fn upgrade_unit(ctx: &mut ActionCtx, x: usize, y: usize) {
     let Some(entity) = ctx.units_map.get(x, y) else {
         return;
     };
-    let Ok((id, mut level, level_cost)) = ctx.leveled_units.get_mut(entity) else {
+    let Ok((_, id, mut level, .., level_cost)) = ctx.combat_units.get_mut(entity) else {
         return;
     };
-    if *id != ctx.turn_manager.current_player.id {
+    let Some(current_player) = ctx.turn_manager.current_player else {
+        return;
+    };
+    if *id != current_player.id {
         return;
     }
 

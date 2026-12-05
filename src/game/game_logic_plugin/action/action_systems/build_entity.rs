@@ -44,7 +44,10 @@ pub fn build_entity(ctx: &mut ActionCtx, pos: IVec2, building_type: Option<Build
         return;
     };
     let builder_id = *id;
-    if builder_id != ctx.turn_manager.current_player.id || stats.build_gather_points == 0 {
+    let Some(current_player) = ctx.turn_manager.current_player else {
+        return;
+    };
+    if builder_id != current_player.id || stats.build_gather_points == 0 {
         return;
     }
 
@@ -94,5 +97,12 @@ pub fn build_entity(ctx: &mut ActionCtx, pos: IVec2, building_type: Option<Build
         ctx.units_map.set(x, y, None);
         ctx.commands.entity(builder).despawn();
     }
-    fog_update(ctx, pos, RevealSource::Building, true);
+    let full = matches!(
+        building_type,
+        BuildingType::Capital
+            | BuildingType::BarbarianCity
+            | BuildingType::CapturedCity
+            | BuildingType::SpawningBuilding
+    );
+    fog_update(ctx, pos, RevealSource::Building, full);
 }

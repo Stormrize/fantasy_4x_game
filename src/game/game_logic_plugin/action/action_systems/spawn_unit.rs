@@ -26,7 +26,10 @@ pub fn spawn_unit(ctx: &mut ActionCtx, pos: IVec2, unit_type: UnitType) {
     else {
         return;
     };
-    if *city_id != ctx.turn_manager.current_player.id {
+    let Some(current_player) = ctx.turn_manager.current_player else {
+        return;
+    };
+    if *city_id != current_player.id {
         return;
     }
     let Some((nx, ny)) = find_free_adjacent(&ctx.terrain, &ctx.units_map, &ctx.buildings_map, x, y)
@@ -106,6 +109,13 @@ pub fn spawn_unit(ctx: &mut ActionCtx, pos: IVec2, unit_type: UnitType) {
 
             player.gold -= cost;
 
+            // Freshly hired units start with every ability ready, so the live
+            // `cool_down_turns` is zeroed on this unit's copy of the abilities.
+            let mut unit_data = data.clone();
+            for ability in &mut unit_data.unique_level_abilities.0 {
+                ability.cool_down_turns = 0;
+            }
+
             let entity = ctx
                 .commands
                 .spawn((
@@ -113,7 +123,7 @@ pub fn spawn_unit(ctx: &mut ActionCtx, pos: IVec2, unit_type: UnitType) {
                         player_id: *city_id,
                         player_race: city_race.clone(),
                         level: UnitLevel::Beginner,
-                        unit_data: data.clone(),
+                        unit_data,
                         active_buffs: Buffs::default(),
                         active_debuffs: Debuffs::default(),
                     },

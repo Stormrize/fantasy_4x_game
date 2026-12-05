@@ -1,8 +1,5 @@
 use crate::app_state::AppState;
 use crate::game::game_logic_plugin::action::action_systems::action_router;
-use crate::game::game_logic_plugin::action::action_systems::collect_income::collect_income;
-use crate::game::game_logic_plugin::action::action_systems::end_turn::end_turn;
-use crate::game::game_logic_plugin::action::action_systems::reset_movement_points::reset_movement_points;
 use crate::game::game_logic_plugin::action::keyboard_router::route_keyboard_actions;
 use crate::game::game_logic_plugin::action::rules::move_rules::{
     insert_movement_cost_grid, maintain_movement_cost_grid,
@@ -34,10 +31,6 @@ impl Plugin for ActionPlugin {
                     route_keyboard_actions,
                     // take action from keyboard or ui and do something
                     action_router,
-                    // end turn
-                    collect_income,
-                    end_turn,
-                    reset_movement_points,
                 )
                     .chain()
                     .run_if(in_state(AppState::InGameRenderer)),

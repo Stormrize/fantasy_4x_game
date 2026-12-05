@@ -43,7 +43,10 @@ pub fn fog_update(ctx: &mut ActionCtx, center: IVec2, source: RevealSource, full
         RevealSource::RevealScroll => {
             // Uses up one scroll of the current player (replaces the old `reveal_map` system).
             // Does not clear existing visibility: a scroll only adds to it.
-            let player_id = ctx.turn_manager.current_player.id;
+            let Some(current_player) = ctx.turn_manager.current_player else {
+                return;
+            };
+            let player_id = current_player.id;
             let Some(player) = ctx.players.0.iter_mut().find(|p| p.id == player_id) else {
                 return;
             };
