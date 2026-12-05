@@ -5,6 +5,10 @@ BuildingsData(
             levels: Levels(
                 (
                     BuildingLevelStats(
+                        influence_radius: InfluenceRadius(
+                            control_radius: 1,
+                            see_radius: 2,
+                        ),
                         combat_stats: BuildingStats(
                             health: 20,
                             defense: 10,
@@ -25,6 +29,10 @@ BuildingsData(
                         ),
                     ),
                     BuildingLevelStats(
+                        influence_radius: InfluenceRadius(
+                            control_radius: 1,
+                            see_radius: 2,
+                        ),
                         combat_stats: BuildingStats(
                             health: 20,
                             defense: 10,
@@ -45,6 +53,10 @@ BuildingsData(
                         ),
                     ),
                     BuildingLevelStats(
+                        influence_radius: InfluenceRadius(
+                            control_radius: 1,
+                            see_radius: 2,
+                        ),
                         combat_stats: BuildingStats(
                             health: 20,
                             defense: 10,
