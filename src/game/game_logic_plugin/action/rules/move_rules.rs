@@ -3,6 +3,7 @@ use crate::game::game_logic_plugin::action::rules::movement::{
 };
 use crate::world::components::Id;
 use crate::world::game_configs::Player;
+use crate::world::game_resources::fog_map::FogMap;
 use crate::world::game_resources::terrain_map::TerrainMap;
 use crate::world::game_resources::unit_map::UnitsMap;
 use bevy::math::IVec2;
@@ -65,6 +66,7 @@ pub fn check_move_validity(
     movement_points: u16,
     current_position: IVec2,
     target_position: IVec2,
+    fog_map: &FogMap,
 ) -> Option<u16> {
     let size = cost_grid.size;
 
@@ -76,6 +78,10 @@ pub fn check_move_validity(
     }
     if current_position == target_position {
         return Some(0);
+    }
+
+    if !fog_map.is_general_visible_player(target_position.x as usize, target_position.y as usize) {
+        return None;
     }
 
     // На занятую другим юнитом клетку ходить нельзя.
