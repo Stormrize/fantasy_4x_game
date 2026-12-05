@@ -1,7 +1,8 @@
 use std::fmt::Debug;
 
-use crate::core_rust::generation::races_generation::capitals_generation::CapitalsPos;
-use crate::core_rust::generation::races_generation::capitals_generation::voronoi_diagram::PlayerInfluenceMap;
+use crate::core_rust::generation::races_generation::capitals_generation::{
+    CapitalsPos, PlayerInfluenceMap,
+};
 use crate::core_rust::generation::races_generation::generate_cities::BuildingMapNoBevy;
 use crate::core_rust::generation::terrain_generator::PerlinPlaceholder;
 use crate::core_rust::generation::units_generator::generate_units::UnitsMapNoBevy;
@@ -57,9 +58,8 @@ fn generate_map_resources(config: &GenerationConfig) -> GeneratedMapResources {
     let perlin = PerlinPlaceholder::new(config);
     let mut terrain = TerrainMap::new_global_terrain_map(config, &perlin);
     let capitals_pos: CapitalsPos =
-        CapitalsPos::calculate_player_positions(config, &terrain).unwrap();
-    let influence_map =
-        PlayerInfluenceMap::voronoi_diagram_for_players(config, &capitals_pos, &perlin);
+        CapitalsPos::calculate_player_positions_flood_fill(config, &terrain).unwrap();
+    let influence_map = PlayerInfluenceMap::flood_fill_balance(config, &capitals_pos);
     terrain.final_terrain_map(config, &perlin, &influence_map);
     let fog = FogMap::new(config, &capitals_pos);
     let buildings = BuildingMapNoBevy::new(config, &capitals_pos, &terrain);

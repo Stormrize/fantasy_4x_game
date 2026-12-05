@@ -38,10 +38,7 @@ impl CapitalsPos {
             return None;
         }
 
-        let seeds = farthest_point_seeds(&land, players.len(), &mut rng);
-        //let regions = flood_fill_balance(terrain, terrain_size, &seeds);
-
-        // regions[i].len() — размер территории i-го игрока, можно логировать баланс
+        let seeds = farthest_point_seeds(&land, players.len(), terrain_size, &mut rng);
 
         let spawn_points = players
             .iter()

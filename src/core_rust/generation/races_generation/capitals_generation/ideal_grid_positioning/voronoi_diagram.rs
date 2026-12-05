@@ -2,26 +2,10 @@ use noise::{NoiseFn, Perlin};
 use voronoice::Point;
 
 use crate::core_rust::generation::{
-    races_generation::capitals_generation::{CapitalCoord, CapitalsPos},
+    races_generation::capitals_generation::{CapitalsPos, PlayerInfluenceCell, PlayerInfluenceMap},
     terrain_generator::PerlinPlaceholder,
 };
-use crate::world::components::{Id, PlayerRace};
 use crate::world::game_configs::GenerationConfig;
-
-pub struct PlayerInfluenceCell {
-    pub player_id: Id,
-    pub player_race: PlayerRace,
-    pub capital: CapitalCoord,
-    pub tile_indices: Vec<usize>,
-}
-
-pub struct PlayerInfluenceMap {
-    /// id игрока для клеток под прямым контролем столицы, иначе `None`.
-    pub map: Vec<Option<Id>>,
-    pub cells: Vec<PlayerInfluenceCell>,
-    /// Длина стороны карты (не количество клеток).
-    pub size: usize,
-}
 
 impl PlayerInfluenceMap {
     pub fn voronoi_diagram_for_players(
@@ -32,11 +16,7 @@ impl PlayerInfluenceMap {
         let terrain_size = config.terrain_size;
 
         if player_terrain_data.data.is_empty() {
-            return PlayerInfluenceMap {
-                map: Vec::new(),
-                cells: Vec::new(),
-                size: 0,
-            };
+            return PlayerInfluenceMap { cells: Vec::new() };
         }
 
         let sites = player_terrain_data
@@ -51,19 +31,16 @@ impl PlayerInfluenceMap {
         let mut cells = player_terrain_data
             .data
             .iter()
-            .map(|((id, race), coord)| PlayerInfluenceCell {
-                player_id: *id,
+            .map(|((_, race), coord)| PlayerInfluenceCell {
                 player_race: race.clone(),
                 capital: *coord,
                 tile_indices: Vec::new(),
             })
             .collect::<Vec<_>>();
 
-        let mut map = vec![None; terrain_size * terrain_size];
         let noise_scale = config.noise_scale as f64;
         let noise_strength = config.noise_strength as f64;
 
-        let radius = 1;
         for row in 0..terrain_size {
             for col in 0..terrain_size {
                 let capital_index = nearest_capital_index_noisy(
@@ -75,35 +52,13 @@ impl PlayerInfluenceMap {
                     noise_strength,
                 );
                 let tile_index = row * terrain_size + col;
-                let capital = cells[capital_index].capital;
-
-                if is_within_radius(row, col, capital, radius) {
-                    map[tile_index] = Some(cells[capital_index].player_id);
-                }
 
                 cells[capital_index].tile_indices.push(tile_index);
             }
         }
 
-        PlayerInfluenceMap {
-            map,
-            cells,
-            size: terrain_size,
-        }
+        PlayerInfluenceMap { cells }
     }
-
-    #[inline]
-    pub fn get_id(&self, row: usize, col: usize) -> Option<Id> {
-        debug_assert!(col < self.size);
-        debug_assert!(row < self.size);
-
-        self.map[row * self.size + col]
-    }
-}
-
-#[inline]
-fn is_within_radius(row: usize, col: usize, capital: CapitalCoord, radius: usize) -> bool {
-    row.abs_diff(capital.0) <= radius && col.abs_diff(capital.1) <= radius
 }
 
 fn nearest_capital_index_noisy(

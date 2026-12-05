@@ -1,5 +1,4 @@
-use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::HashMap;
 
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
@@ -54,7 +53,7 @@ pub(super) fn largest_component_id(comp: &[i32]) -> Option<i32> {
 }
 
 // note можно добавить еще по диагонали
-fn neighbors4(x: usize, y: usize, size: usize) -> impl Iterator<Item = (usize, usize)> {
+pub fn neighbors4(x: usize, y: usize, size: usize) -> impl Iterator<Item = (usize, usize)> {
     let mut v = Vec::with_capacity(4);
     if x > 0 {
         v.push((x - 1, y));
@@ -76,10 +75,21 @@ fn neighbors4(x: usize, y: usize, size: usize) -> impl Iterator<Item = (usize, u
 pub(super) fn farthest_point_seeds(
     candidates: &[(usize, usize)],
     count: usize,
+    terrain_size: usize,
     rng: &mut ChaCha8Rng,
 ) -> Vec<(usize, usize)> {
     let mut chosen = Vec::with_capacity(count);
-    // note random но в принципе пока норм, можно сделать немного ограничений
+
+    let candidates: Vec<_> = candidates
+        .iter()
+        .copied()
+        .filter(|&(x, y)| x >= 3 && y >= 3 && x + 3 < terrain_size && y + 3 < terrain_size)
+        .collect();
+
+    if candidates.is_empty() || count == 0 {
+        return Vec::new();
+    }
+
     let first = candidates[rng.random_range(0..candidates.len())];
     chosen.push(first);
 
@@ -103,6 +113,7 @@ pub(super) fn farthest_point_seeds(
                 min_dist_sq[i] = d;
             }
         }
+        min_dist_sq[best_idx] = -1;
     }
     chosen
 }
@@ -110,86 +121,4 @@ pub(super) fn farthest_point_seeds(
 fn dist_sq(x1: usize, y1: usize, x2: usize, y2: usize) -> i64 {
     let (dx, dy) = (x1 as i64 - x2 as i64, y1 as i64 - y2 as i64);
     dx * dx + dy * dy
-}
-
-// ---------- 3. Балансирующий flood fill (multi-source Dijkstra) ----------
-
-#[derive(Eq, PartialEq)]
-struct FrontierNode {
-    priority_key: (usize, u32), // (размер региона владельца на момент push, расстояние)
-    owner: usize,
-    x: usize,
-    y: usize,
-    cost: u32,
-}
-
-impl Ord for FrontierNode {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other.priority_key.cmp(&self.priority_key) // инвертируем — BinaryHeap это max-heap
-    }
-}
-impl PartialOrd for FrontierNode {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-pub(super) fn flood_fill_balance(
-    global_terrain: &TerrainMap,
-    terrain_size: usize,
-    seeds: &[(usize, usize)],
-) -> Vec<Vec<(usize, usize)>> {
-    let mut owner: Vec<Option<usize>> = vec![None; terrain_size * terrain_size];
-    let mut claimed_count = vec![0usize; seeds.len()];
-    let mut regions: Vec<Vec<(usize, usize)>> = vec![Vec::new(); seeds.len()];
-    let mut heap = BinaryHeap::new();
-
-    let push_neighbors = |heap: &mut BinaryHeap<FrontierNode>,
-                          owner: usize,
-                          x: usize,
-                          y: usize,
-                          cost: u32,
-                          claimed_count: &[usize]| {
-        for (nx, ny) in neighbors4(x, y, terrain_size) {
-            heap.push(FrontierNode {
-                priority_key: (claimed_count[owner], cost + 1),
-                owner,
-                x: nx,
-                y: ny,
-                cost: cost + 1,
-            });
-        }
-    };
-
-    for (i, &(sx, sy)) in seeds.iter().enumerate() {
-        owner[sy * terrain_size + sx] = Some(i);
-        claimed_count[i] += 1;
-        regions[i].push((sx, sy));
-        push_neighbors(&mut heap, i, sx, sy, 0, &claimed_count);
-    }
-
-    while let Some(node) = heap.pop() {
-        let idx = node.y * terrain_size + node.x;
-        if owner[idx].is_some()
-            || !matches!(
-                global_terrain.get_biome_type(node.x, node.y),
-                BiomeType::Ground
-            )
-        {
-            continue; // уже занято или вода — рост тут обрывается
-        }
-        owner[idx] = Some(node.owner);
-        claimed_count[node.owner] += 1;
-        regions[node.owner].push((node.x, node.y));
-        push_neighbors(
-            &mut heap,
-            node.owner,
-            node.x,
-            node.y,
-            node.cost,
-            &claimed_count,
-        );
-    }
-
-    regions
 }

@@ -1,6 +1,5 @@
-use crate::core_rust::generation::races_generation::capitals_generation::CapitalCoord;
-use crate::core_rust::generation::races_generation::capitals_generation::voronoi_diagram::{
-    PlayerInfluenceCell, PlayerInfluenceMap,
+use crate::core_rust::generation::races_generation::capitals_generation::{
+    CapitalCoord, PlayerInfluenceCell, PlayerInfluenceMap,
 };
 use crate::core_rust::generation::{
     terrain_generator::PerlinPlaceholder,
@@ -20,14 +19,7 @@ impl TerrainMap {
         influence_map: &PlayerInfluenceMap,
     ) {
         for (cell_index, cell) in influence_map.cells.iter().enumerate() {
-            apply_local_biomes(
-                config,
-                perlin_placeholder,
-                self,
-                cell,
-                influence_map,
-                cell_index as u8,
-            );
+            apply_local_biomes(config, perlin_placeholder, self, cell, cell_index as u8);
         }
     }
 }
@@ -37,7 +29,6 @@ fn apply_local_biomes(
     perlin_placeholder: &PerlinPlaceholder,
     terrain_map: &mut TerrainMap,
     cell: &PlayerInfluenceCell,
-    influence_map: &PlayerInfluenceMap,
     cell_index: u8,
 ) {
     let size = config.terrain_size;
@@ -51,7 +42,7 @@ fn apply_local_biomes(
         if terrain_map.get_biome_type(row, col) == BiomeType::Water {
             terrain_map.map[tile_index] = Biome {
                 biome_type: BiomeType::Water,
-                id: influence_map.get_id(row, col),
+                id: None,
                 owner_race: cell.player_race.clone(),
             };
             continue;
@@ -78,7 +69,7 @@ fn apply_local_biomes(
 
         terrain_map.map[tile_index] = Biome {
             biome_type: choose_local_biome(value, config),
-            id: influence_map.get_id(row, col),
+            id: None,
             owner_race: cell.player_race.clone(),
         };
     }
