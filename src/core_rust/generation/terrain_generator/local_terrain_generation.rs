@@ -8,6 +8,8 @@ use crate::core_rust::generation::{
 use crate::world::game_configs::GenerationConfig;
 use crate::world::game_resources::data::biome::{Biome, BiomeType};
 use crate::world::game_resources::terrain_map::TerrainMap;
+use crate::world::hex;
+use bevy::math::IVec2;
 
 const CAPITAL_SMALL_BIOME_RADIUS: f64 = 0.05;
 
@@ -48,9 +50,9 @@ fn apply_local_biomes(
             continue;
         }
 
-        let nx = ((row as f64 - cell.capital.1 as f64) / size as f64) * config.local_frequency
+        let nx = ((row as f64 - cell.capital.0 as f64) / size as f64) * config.local_frequency
             + seed_offset;
-        let ny = ((col as f64 - cell.capital.0 as f64) / size as f64) * config.local_frequency
+        let ny = ((col as f64 - cell.capital.1 as f64) / size as f64) * config.local_frequency
             + seed_offset;
 
         let value = normalise(fbm(
@@ -81,9 +83,11 @@ fn capital_small_biome_bias(
     capital: CapitalCoord,
     terrain_size: usize,
 ) -> f64 {
-    let dx = col.abs_diff(capital.1) as f64;
-    let dy = row.abs_diff(capital.0) as f64;
-    let distance = dx.hypot(dy) / terrain_size as f64;
+    let distance = hex::distance(
+        IVec2::new(row as i32, col as i32),
+        IVec2::new(capital.0 as i32, capital.1 as i32),
+    ) as f64
+        / terrain_size as f64;
 
     (1.0 - distance / CAPITAL_SMALL_BIOME_RADIUS).clamp(0.0, 1.0)
 }

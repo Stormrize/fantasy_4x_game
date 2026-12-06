@@ -27,7 +27,7 @@ impl CapitalsPos {
             .iter()
             .enumerate()
             .filter(|&(_, &c)| c == main_id)
-            .map(|(idx, _)| (idx % terrain_size, idx / terrain_size))
+            .map(|(idx, _)| (idx / terrain_size, idx % terrain_size))
             .collect();
 
         if land.len() < players.len() {

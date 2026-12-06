@@ -4,6 +4,7 @@ use bevy::prelude::{
 
 use crate::game::renderer::fog_memory::FogMemory;
 use crate::world::game_configs::RenderConfig;
+use crate::world::hex;
 
 pub struct SpawnedResourceMeshes {
     pub entities: Vec<Entity>,
@@ -27,13 +28,13 @@ pub fn spawn_resource_meshes(
         mesh_handles: Vec::with_capacity(chunk_size),
     };
 
-    let min_y = coord.y * chunk_size as i32;
-    let min_x = coord.x * chunk_size as i32;
-    let max_x = coord.x * chunk_size as i32 + chunk_size as i32;
-    let max_y = coord.y * chunk_size as i32 + chunk_size as i32;
+    let min_row = coord.x * chunk_size as i32;
+    let min_col = coord.y * chunk_size as i32;
+    let max_row = min_row + chunk_size as i32;
+    let max_col = min_col + chunk_size as i32;
 
-    for row in min_x..max_x {
-        for col in min_y..max_y {
+    for row in min_row..max_row {
+        for col in min_col..max_col {
             let Some(tile) = memory.get(row as usize, col as usize) else {
                 continue;
             };
@@ -49,13 +50,11 @@ pub fn spawn_resource_meshes(
 
             let mesh_handle = meshes.add(Cuboid::new(0.3, 0.3, 0.3));
 
+            let center = hex::tile_center(row, col, tile_size);
+
             let entity = commands
                 .spawn((
-                    Transform::from_xyz(
-                        (row as f32 + 0.2) * tile_size,
-                        0.2,
-                        (col as f32 + 0.2) * tile_size,
-                    ),
+                    Transform::from_xyz(center.x, 0.2, center.y),
                     Mesh3d(mesh_handle.clone()),
                     MeshMaterial3d(handle.clone()),
                 ))

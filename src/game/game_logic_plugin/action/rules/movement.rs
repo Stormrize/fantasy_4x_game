@@ -6,6 +6,7 @@
 //! - юнит с 1 очком всё равно может войти на любую непроходимую-не-воду клетку
 //!   (платит `min(оставшиеся очки, стоимость клетки)`).
 //!
+//! Карта — гексагональная (odd-q offset), поэтому у клетки шесть соседей.
 //! Эти же функции используются правилами игры (валидация ходов) и ИИ
 //! (планирование), поэтому игрок и боты ходят по одним законам.
 
@@ -33,34 +34,10 @@ pub fn is_blocked(cost: u8) -> bool {
     cost == 0
 }
 
-#[inline]
-fn in_bounds(row: isize, col: isize, size: usize) -> bool {
-    row >= 0 && col >= 0 && (row as usize) < size && (col as usize) < size
-}
-
-/// 8 соседей (диагонали разрешены, как в chebyshev-проверке ходов).
+/// Шесть соседей гексагональной клетки.
 #[inline]
 pub fn neighbors(row: usize, col: usize, size: usize) -> impl Iterator<Item = (usize, usize)> {
-    const DELTAS: [(isize, isize); 8] = [
-        (-1, -1),
-        (-1, 0),
-        (-1, 1),
-        (0, -1),
-        (0, 1),
-        (1, -1),
-        (1, 0),
-        (1, 1),
-    ];
-
-    DELTAS.into_iter().filter_map(move |(dr, dc)| {
-        let r = row as isize + dr;
-        let c = col as isize + dc;
-        if in_bounds(r, c, size) {
-            Some((r as usize, c as usize))
-        } else {
-            None
-        }
-    })
+    crate::world::hex::neighbors(row, col, size)
 }
 
 /// Минимальные потраченные очки движения до каждой клетки при бюджете `budget`.
@@ -218,14 +195,22 @@ mod tests {
         let dist = movement_field(&grid, 5, (0, 0), 2);
         assert_eq!(dist[0 * 5 + 2], 2);
         assert_eq!(dist[0 * 5 + 3], UNREACHABLE);
-        assert_eq!(dist[2 * 5 + 2], 2); // диагонали разрешены
+        // В гексагональной сетке это расстояние в три шага, а не в два.
+        assert_eq!(dist[2 * 5 + 2], UNREACHABLE);
     }
 
     #[test]
-    fn diagonal_moves_allowed() {
+    fn hex_neighbors_are_reachable_in_one_step() {
         let grid = vec![1u8; 3 * 3];
-        let dist = movement_field(&grid, 3, (0, 0), 1);
-        assert_eq!(dist[1 * 3 + 1], 1);
+        let dist = movement_field(&grid, 3, (1, 1), 1);
+
+        for (row, col) in neighbors(1, 1, 3) {
+            assert_eq!(dist[row * 3 + col], 1, "({row}, {col})");
+        }
+        // У старой квадратной сетки здесь было бы 8 соседей.
+        assert_eq!(neighbors(1, 1, 3).count(), 6);
+        // (0, 0) — диагональ, до неё два гекса.
+        assert_eq!(dist[0], UNREACHABLE);
     }
 
     #[test]
@@ -233,7 +218,7 @@ mod tests {
         let grid = vec![1u8; 5 * 5];
         let (dist, parents) = nominal_field(&grid, 5, (0, 0));
 
-        let target = 1 * 5 + 2;
+        let target = 0 * 5 + 2;
         assert_eq!(dist[target], 2);
 
         let mut path = vec![target];

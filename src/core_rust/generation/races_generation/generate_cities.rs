@@ -4,6 +4,7 @@ use crate::world::game_resources::data::building::BuildingType;
 use crate::world::{
     game_configs::GenerationConfig,
     game_resources::{data::biome::BiomeType, terrain_map::TerrainMap},
+    hex,
 };
 use serde::Deserialize;
 
@@ -39,17 +40,7 @@ impl BuildingMapNoBevy {
                 player_race: player_race.clone(),
                 building_type: BuildingType::Capital,
             });
-            let min_y = y.saturating_sub(3);
-            let max_y = (y + 3).min(terrain_size - 1);
-            let min_x = x.saturating_sub(3);
-            let max_x = (x + 3).min(terrain_size - 1);
-
-            for nx in min_x..=max_x {
-                for ny in min_y..=max_y {
-                    let index = nx * terrain_size + ny;
-                    blocked[index] = true;
-                }
-            }
+            block_hex_area(&mut blocked, x, y, 5, terrain_size);
         }
 
         let mut counter = Id::BARBARIAN_RANGE.start;
@@ -72,16 +63,7 @@ impl BuildingMapNoBevy {
                     player_race: biome.owner_race.clone(),
                     building_type: BuildingType::BarbarianCity,
                 });
-                let min_y = y.saturating_sub(5);
-                let max_y = (y + 5).min(terrain_size - 1);
-                let min_x = x.saturating_sub(5);
-                let max_x = (x + 5).min(terrain_size - 1);
-                for nx in min_x..=max_x {
-                    for ny in min_y..=max_y {
-                        let index = nx * terrain_size + ny;
-                        blocked[index] = true;
-                    }
-                }
+                block_hex_area(&mut blocked, x, y, 7, terrain_size);
                 counter += 1;
             }
         }
@@ -97,5 +79,15 @@ impl BuildingMapNoBevy {
         debug_assert!(col < self.size);
 
         self.buildings[row * self.size + col].is_some()
+    }
+}
+
+/// Marks every tile within `radius` hex steps of `(row, col)` as blocked.
+fn block_hex_area(blocked: &mut [bool], row: usize, col: usize, radius: i32, size: usize) {
+    for (r, c) in hex::within_radius(row as i32, col as i32, radius) {
+        if r < 0 || c < 0 || r as usize >= size || c as usize >= size {
+            continue;
+        }
+        blocked[r as usize * size + c as usize] = true;
     }
 }

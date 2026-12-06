@@ -2,6 +2,7 @@ use bevy::camera::ScalingMode;
 use bevy::prelude::{IVec2, OrthographicProjection, Projection, Transform, Vec3, Window};
 
 use crate::world::game_configs::RenderConfig;
+use crate::world::hex;
 
 pub fn camera_forward(transform: &Transform) -> Vec3 {
     transform.rotation * Vec3::NEG_Z
@@ -25,13 +26,16 @@ pub fn camera_ground_point(transform: &Transform) -> Vec3 {
 }
 
 pub fn chunk_coord_from_world_xz(world_x: f32, world_z: f32, config: &RenderConfig) -> IVec2 {
-    let chunk_size = config.chunk_size;
+    let chunk_size = config.chunk_size as f32;
     let tile_size = config.tile_size;
-    let chunk_world_size = chunk_size as f32 * tile_size;
+
+    // `row` (world X) and `col` (world Z) have different hex spacings.
+    let chunk_world_x = chunk_size * hex::row_spacing(tile_size);
+    let chunk_world_z = chunk_size * hex::column_spacing(tile_size);
 
     IVec2::new(
-        (world_x / chunk_world_size).floor() as i32,
-        (world_z / chunk_world_size).floor() as i32,
+        (world_x / chunk_world_x).floor() as i32,
+        (world_z / chunk_world_z).floor() as i32,
     )
 }
 

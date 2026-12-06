@@ -13,6 +13,7 @@ use crate::world::game_configs::RenderConfig;
 use crate::world::game_resources::data::unit::UnitType;
 use crate::world::game_resources::fog_map::FogMap;
 use crate::world::game_resources::unit_map::UnitsMap;
+use crate::world::hex;
 
 #[derive(Default)]
 pub struct SpawnedUnitsMeshes {
@@ -220,6 +221,9 @@ fn collect_desired_ghosts(
         for row in min_x..min_x + chunk_size {
             for col in min_y..min_y + chunk_size {
                 let (r, c) = (row as usize, col as usize);
+                if r >= fog.size || c >= fog.size {
+                    continue;
+                }
                 if fog.is_full_visible_player(r, c) || !fog.is_general_visible_player(r, c) {
                     continue;
                 }
@@ -251,13 +255,15 @@ fn spawn_unit_mesh(
     let handle = race_assets.get_unit(visual.index);
     let tile_size = config.tile_size;
 
-    let center_f32 = (config.terrain_size / 2) as f32 * tile_size;
-    let center_pos = Vec3::new(center_f32, 0.0, center_f32);
-    let current_pos = Vec3::new(tile.x as f32 * tile_size, 0.0, tile.y as f32 * tile_size);
+    let center_pos = hex::map_center(config.terrain_size, tile_size);
+    let center = hex::tile_center(tile.x, tile.y, tile_size);
+    let current_pos = Vec3::new(center.x, 0.0, center.y);
 
-    let mut transform = Transform::from_translation(current_pos)
-        .with_scale(Vec3::splat(0.5))
-        .looking_at(center_pos, Vec3::Y);
+    let direction = center_pos - current_pos;
+    let mut transform = Transform::from_translation(current_pos).with_scale(Vec3::splat(0.5));
+    if direction.length_squared() > f32::EPSILON {
+        transform = transform.looking_at(center_pos, Vec3::Y);
+    }
     transform.rotate_local_y(180.0_f32.to_radians());
 
     Some(commands.spawn((transform, WorldAssetRoot(handle))).id())

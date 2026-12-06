@@ -3,9 +3,8 @@ use std::{cmp::Ordering, collections::BinaryHeap};
 use crate::{
     core_rust::generation::races_generation::capitals_generation::{
         CapitalsPos, PlayerInfluenceCell, PlayerInfluenceMap,
-        fps_mainland_generation::helpers::neighbors4,
     },
-    world::game_configs::GenerationConfig,
+    world::{game_configs::GenerationConfig, hex},
 };
 
 #[derive(Eq, PartialEq)]
@@ -52,7 +51,7 @@ impl PlayerInfluenceMap {
                               y: usize,
                               cost: u32,
                               claimed_count: &[usize]| {
-            for (nx, ny) in neighbors4(x, y, terrain_size) {
+            for (nx, ny) in hex::neighbors(x, y, terrain_size) {
                 heap.push(FrontierNode {
                     priority_key: (claimed_count[owner], cost + 1),
                     owner,

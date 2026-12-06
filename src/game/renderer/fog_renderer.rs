@@ -1,10 +1,11 @@
 use bevy::prelude::{
     AssetServer, Assets, Commands, Entity, Handle, IVec2, Image, Mesh, Mesh3d, MeshMaterial3d,
-    Meshable, Plane3d, StandardMaterial, Transform, default,
+    RegularPolygon, StandardMaterial, Transform, default,
 };
 
 use crate::world::game_configs::RenderConfig;
 use crate::world::game_resources::fog_map::FogMap;
+use crate::world::hex;
 
 pub struct SpawnedFogMeshes {
     pub entities: Vec<Entity>,
@@ -20,28 +21,33 @@ pub fn spawn_fog_meshes(
     asset_server: &AssetServer,
     fog_map: &FogMap,
 ) -> SpawnedFogMeshes {
-    let chunk_size = config.chunk_size;
+    let chunk_size = config.chunk_size as i32;
     let tile_size = config.tile_size;
+    let radius = hex::circumradius(tile_size);
+
+    let min_row = coord.x * chunk_size;
+    let min_col = coord.y * chunk_size;
 
     let mut spawned = SpawnedFogMeshes {
-        entities: Vec::with_capacity(chunk_size),
-        mesh_handles: Vec::with_capacity(chunk_size),
+        entities: Vec::with_capacity(config.chunk_size * config.chunk_size),
+        mesh_handles: Vec::with_capacity(config.chunk_size * config.chunk_size),
     };
 
-    let min_y = coord.y * chunk_size as i32;
-    let min_x = coord.x * chunk_size as i32;
-    let max_x = coord.x * chunk_size as i32 + chunk_size as i32;
-    let max_y = coord.y * chunk_size as i32 + chunk_size as i32;
+    for row in min_row..min_row + chunk_size {
+        for col in min_col..min_col + chunk_size {
+            if row < 0 || col < 0 || row as usize >= fog_map.size || col as usize >= fog_map.size {
+                continue;
+            }
 
-    for row in min_x..max_x {
-        for col in min_y..max_y {
             if fog_map.is_general_visible_player(row as usize, col as usize) {
                 continue;
             }
 
             let handle: Handle<Image> = asset_server.load("fog.png");
 
-            let mesh_handle = meshes.add(Plane3d::default().mesh().size(tile_size, tile_size));
+            let mesh_handle = meshes.add(RegularPolygon::new(radius * 1.01, 6));
+
+            let center = hex::tile_center(row, col, tile_size);
 
             let entity = commands
                 .spawn((
@@ -51,11 +57,8 @@ pub fn spawn_fog_meshes(
                         unlit: true,
                         ..default()
                     })),
-                    Transform::from_xyz(
-                        (row + 1) as f32 * tile_size,
-                        1.0,
-                        (col + 1) as f32 * tile_size,
-                    ),
+                    Transform::from_xyz((center.x + 1.0), 1.0, (center.y + 1.0))
+                        .with_rotation(hex::flat_top_rotation()),
                 ))
                 .id();
 

@@ -148,24 +148,7 @@ fn find_free_adjacent(
     x: usize,
     y: usize,
 ) -> Option<(usize, usize)> {
-    const DELTAS: [(isize, isize); 8] = [
-        (-1, 0),
-        (1, 0),
-        (0, -1),
-        (0, 1),
-        (-1, -1),
-        (-1, 1),
-        (1, -1),
-        (1, 1),
-    ];
-
-    for (dx, dy) in DELTAS {
-        let nx = x as isize + dx;
-        let ny = y as isize + dy;
-        if nx < 0 || ny < 0 || nx as usize >= terrain.size || ny as usize >= terrain.size {
-            continue;
-        }
-        let (nx, ny) = (nx as usize, ny as usize);
+    for (nx, ny) in crate::world::hex::neighbors(x, y, terrain.size) {
         if terrain.get_biome_type(nx, ny) == BiomeType::Water {
             continue;
         }

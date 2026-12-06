@@ -101,7 +101,9 @@ impl ChunkSnapshot {
             for col in min_y..min_y + chunk_size as i32 {
                 let (row, col) = (row as usize, col as usize);
                 tiles.push(memory.get(row, col).cloned().unwrap_or_default());
-                explored.push(fog.is_general_visible_player(row, col));
+                explored.push(
+                    row < fog.size && col < fog.size && fog.is_general_visible_player(row, col),
+                );
             }
         }
 

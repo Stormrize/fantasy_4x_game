@@ -13,8 +13,10 @@ use crate::{
             resource_map::ResourceMap,
             terrain_map::TerrainMap,
         },
+        hex,
     },
 };
+use bevy::math::IVec2;
 
 pub struct ResourceWindow;
 
@@ -169,9 +171,12 @@ fn generate_rare(
         if placed.len() >= target {
             break;
         }
-        let too_close = placed
-            .iter()
-            .any(|&(r, c)| row.abs_diff(r).max(col.abs_diff(c)) < RareSpawn::MIN_DISTANCE);
+        let too_close = placed.iter().any(|&(r, c)| {
+            hex::distance(
+                IVec2::new(row as i32, col as i32),
+                IVec2::new(r as i32, c as i32),
+            ) < RareSpawn::MIN_DISTANCE as u16
+        });
         if too_close {
             continue;
         }
@@ -206,7 +211,10 @@ fn pick_rare_kind(rng: &mut ChaCha8Rng) -> RareKind {
 /// The center of the map is considered a contested zone: scrolls are twice as powerful there.
 fn rare_power(kind: RareKind, row: usize, col: usize, size: usize) -> u32 {
     let center = size / 2;
-    let dist = row.abs_diff(center).max(col.abs_diff(center));
+    let dist = hex::distance(
+        IVec2::new(row as i32, col as i32),
+        IVec2::new(center as i32, center as i32),
+    ) as usize;
     let bonus = if dist < size / 4 { 2 } else { 1 };
     kind.base_power() * bonus
 }

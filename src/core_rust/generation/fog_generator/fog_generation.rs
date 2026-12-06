@@ -1,7 +1,7 @@
 use crate::core_rust::generation::races_generation::capitals_generation::CapitalsPos;
 use crate::world::components::Id;
 use crate::world::game_resources::fog_map::Fog;
-use crate::world::{game_configs::GenerationConfig, game_resources::fog_map::FogMap};
+use crate::world::{game_configs::GenerationConfig, game_resources::fog_map::FogMap, hex};
 
 impl FogMap {
     pub fn new(config: &GenerationConfig, capital_coord: &CapitalsPos) -> Self {
@@ -30,29 +30,22 @@ impl FogMap {
         for ((id, _), coord) in capital_coord.data.iter() {
             let is_player = *id == config.players[0].0;
 
-            let cx = coord.0 as isize;
-            let cy = coord.1 as isize;
             println!("capital_coord: {}, {}", coord.0, coord.1);
 
-            for dx in -radius..=radius {
-                for dy in -radius..=radius {
-                    let map_x = cx + dx;
-                    let map_y = cy + dy;
+            for (map_x, map_y) in hex::within_radius(coord.0 as i32, coord.1 as i32, radius) {
+                if map_x >= 0
+                    && map_x < terrain_size as i32
+                    && map_y >= 0
+                    && map_y < terrain_size as i32
+                {
+                    let index = (map_x as usize) * terrain_size + (map_y as usize);
 
-                    if map_x >= 0
-                        && map_x < terrain_size as isize
-                        && map_y >= 0
-                        && map_y < terrain_size as isize
-                    {
-                        let index = (map_x as usize) * terrain_size + (map_y as usize);
-
-                        if is_player {
-                            data[index].general_visible_player = true;
-                            data[index].full_visible_player = true;
-                        } else {
-                            data[index].general_visible_bots[(id.0 - 1) as usize] = (*id, true);
-                            data[index].full_visible_bots[(id.0 - 1) as usize] = (*id, true);
-                        }
+                    if is_player {
+                        data[index].general_visible_player = true;
+                        data[index].full_visible_player = true;
+                    } else {
+                        data[index].general_visible_bots[(id.0 - 1) as usize] = (*id, true);
+                        data[index].full_visible_bots[(id.0 - 1) as usize] = (*id, true);
                     }
                 }
             }

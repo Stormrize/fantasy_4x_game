@@ -91,12 +91,22 @@ fn calculate_load_area(
 
     min -= preload;
     max += preload;
-    let max_chunk_index = (config.terrain_size as i32 / config.chunk_size as i32) - 1;
+    let last_chunk = last_chunk_index(config);
 
-    min = min.clamp(IVec2::ZERO, IVec2::splat(max_chunk_index));
-    max = max.clamp(IVec2::ZERO, IVec2::splat(max_chunk_index));
+    min = min.clamp(IVec2::ZERO, IVec2::splat(last_chunk));
+    max = max.clamp(IVec2::ZERO, IVec2::splat(last_chunk));
 
     (min, max)
+}
+
+/// Last chunk index that still contains tiles. Map sizes are not required to
+/// be divisible by the chunk size, so the final chunk may be partial.
+fn last_chunk_index(config: &RenderConfig) -> i32 {
+    if config.chunk_size == 0 || config.terrain_size == 0 {
+        return 0;
+    }
+
+    ((config.terrain_size - 1) / config.chunk_size) as i32
 }
 
 fn unload_distant_chunks(
@@ -110,13 +120,13 @@ fn unload_distant_chunks(
 ) {
     let (unload_min, unload_max) = if has_load_area {
         let unload_padding = IVec2::splat(config.unload_margin_chunks as i32);
-        let max_chunk_index = (config.terrain_size as i32 / config.chunk_size as i32) - 1;
+        let last_chunk = last_chunk_index(config);
 
         let mut min = load_min - unload_padding;
         let mut max = load_max + unload_padding;
 
-        min = min.clamp(IVec2::ZERO, IVec2::splat(max_chunk_index));
-        max = max.clamp(IVec2::ZERO, IVec2::splat(max_chunk_index));
+        min = min.clamp(IVec2::ZERO, IVec2::splat(last_chunk));
+        max = max.clamp(IVec2::ZERO, IVec2::splat(last_chunk));
 
         (min, max)
     } else {

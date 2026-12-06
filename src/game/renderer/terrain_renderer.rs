@@ -1,16 +1,18 @@
 use bevy::prelude::{
-    Assets, Commands, Entity, Handle, IVec2, Mesh, Mesh3d, MeshMaterial3d, Plane3d, Transform,
+    Assets, Commands, Entity, Extrusion, Handle, IVec2, Mesh, Mesh3d, MeshMaterial3d,
+    RegularPolygon, Transform,
 };
 
 use crate::game::renderer::fog_memory::FogMemory;
 use crate::world::game_configs::RenderConfig;
+use crate::world::hex;
 
 pub struct SpawnedTerrainMeshes {
     pub entities: Vec<Entity>,
     pub mesh_handles: Vec<Handle<Mesh>>,
 }
 
-/// Spawns terrain for every explored tile of a chunk.
+/// Spawns hexagonal terrain for every explored tile of a chunk.
 ///
 /// Full visibility always shows the current biome. Tiles that are only explored
 /// use the last state the local player saw (`FogMemory`), so they never leak
@@ -22,23 +24,21 @@ pub fn spawn_terrain_meshes(
     coord: IVec2,
     memory: &FogMemory,
 ) -> SpawnedTerrainMeshes {
-    // todo можно поменять тайлы на гексагоны изза боевки
-
-    let chunk_size = config.chunk_size;
+    let chunk_size = config.chunk_size as i32;
     let tile_size = config.tile_size;
+    let radius = hex::circumradius(tile_size);
+    let depth = (tile_size * 0.15).max(0.05);
 
-    let min_y = coord.y * chunk_size as i32;
-    let min_x = coord.x * chunk_size as i32;
-    let max_x = coord.x * chunk_size as i32 + chunk_size as i32;
-    let max_y = coord.y * chunk_size as i32 + chunk_size as i32;
+    let min_row = coord.x * chunk_size;
+    let min_col = coord.y * chunk_size;
 
     let mut spawned = SpawnedTerrainMeshes {
-        entities: Vec::with_capacity(chunk_size),
-        mesh_handles: Vec::with_capacity(chunk_size),
+        entities: Vec::with_capacity(config.chunk_size * config.chunk_size),
+        mesh_handles: Vec::with_capacity(config.chunk_size * config.chunk_size),
     };
 
-    for row in min_x..max_x {
-        for col in min_y..max_y {
+    for row in min_row..min_row + chunk_size {
+        for col in min_col..min_col + chunk_size {
             let Some(tile) = memory.get(row as usize, col as usize) else {
                 continue;
             };
@@ -54,11 +54,14 @@ pub fn spawn_terrain_meshes(
                 })
                 .get_biome(terrain.index);
 
-            let mesh_handle = meshes.add(Plane3d::default());
+            let mesh_handle = meshes.add(Extrusion::new(RegularPolygon::new(radius, 6), depth));
+
+            let center = hex::tile_center(row, col, tile_size);
 
             let entity = commands
                 .spawn((
-                    Transform::from_xyz(row as f32 * tile_size, 0.0, col as f32 * tile_size),
+                    Transform::from_xyz(center.x, -depth * 0.5, center.y)
+                        .with_rotation(hex::flat_top_rotation()),
                     Mesh3d(mesh_handle.clone()),
                     MeshMaterial3d(handle.clone()),
                 ))

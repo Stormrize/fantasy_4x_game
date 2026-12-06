@@ -6,6 +6,8 @@ use bevy::prelude::{MouseButton, Res};
 
 use crate::game::camera_plugin::camera::MainCamera;
 use crate::game::events::action_messages::TileClickedEvent;
+use crate::world::game_configs::RenderConfig;
+use crate::world::hex;
 
 pub fn click_to_world(
     mouse_input: Res<ButtonInput<MouseButton>>,
@@ -13,6 +15,7 @@ pub fn click_to_world(
     camera_query: Query<(&Camera, &GlobalTransform), With<MainCamera>>,
     hover_map: Res<HoverMap>,
     ui_nodes: Query<(), With<Node>>,
+    config: Res<RenderConfig>,
     mut tile_clicked_event: MessageWriter<TileClickedEvent>,
 ) {
     if !mouse_input.just_pressed(MouseButton::Left) {
@@ -46,10 +49,8 @@ pub fn click_to_world(
 
         if t >= 0.0 {
             let click_world_pos = ray.origin + ray.direction * t;
-            let grid_pos = IVec2::new(
-                click_world_pos.x.round() as i32,
-                click_world_pos.z.round() as i32,
-            );
+            let grid_pos =
+                hex::world_to_tile(click_world_pos.x, click_world_pos.z, config.tile_size);
             tile_clicked_event.write(TileClickedEvent { pos: grid_pos });
         }
     }

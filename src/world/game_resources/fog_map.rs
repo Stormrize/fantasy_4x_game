@@ -1,4 +1,5 @@
 use crate::world::components::Id;
+use crate::world::hex;
 use bevy::prelude::Resource;
 use serde::Deserialize;
 
@@ -204,16 +205,13 @@ impl FogMap {
         full: bool,
     ) {
         let size = self.size;
-        let radius = radius as isize;
-        for dr in -radius..=radius {
-            for dc in -radius..=radius {
-                let r = row as isize + dr;
-                let c = col as isize + dc;
-                if r < 0 || c < 0 || r as usize >= size || c as usize >= size {
-                    continue;
-                }
-                self.set_visibility(r as usize, c as usize, id, local_player_id, general, full);
+        let radius = radius.min(i32::MAX as usize) as i32;
+
+        for (r, c) in hex::within_radius(row as i32, col as i32, radius) {
+            if r < 0 || c < 0 || r as usize >= size || c as usize >= size {
+                continue;
             }
+            self.set_visibility(r as usize, c as usize, id, local_player_id, general, full);
         }
     }
 

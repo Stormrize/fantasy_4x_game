@@ -1,5 +1,7 @@
 use crate::game::events::render_action_messages::RenderMoveEntity;
 use crate::game::renderer::units_renderer::UnitVisual;
+use crate::world::game_configs::RenderConfig;
+use crate::world::hex;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::Commands;
@@ -17,6 +19,7 @@ pub struct SmoothMove {
 pub fn render_move(
     mut move_entity_event: MessageReader<RenderMoveEntity>,
     mut commands: Commands,
+    config: Res<RenderConfig>,
     logical_units_q: Query<&UnitVisual>,
     mut visual_units_q: Query<(&mut Transform, Option<&mut SmoothMove>)>,
 ) {
@@ -29,7 +32,7 @@ pub fn render_move(
         };
 
         let from = Vec2::new(transform.translation.x, transform.translation.z);
-        let to = Vec2::new(action.new_pos.x as f32, action.new_pos.y as f32);
+        let to = hex::tile_center(action.new_pos.x, action.new_pos.y, config.tile_size);
 
         match smooth_opt {
             Some(mut smooth) => {

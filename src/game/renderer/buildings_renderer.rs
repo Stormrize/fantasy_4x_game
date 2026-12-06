@@ -3,6 +3,7 @@ use bevy::prelude::{Commands, Entity, Handle, IVec2, Transform, WorldAsset, Worl
 
 use crate::game::renderer::fog_memory::FogMemory;
 use crate::world::game_configs::RenderConfig;
+use crate::world::hex;
 
 pub struct SpawnedBuildingsMeshes {
     pub entities: Vec<Entity>,
@@ -24,13 +25,13 @@ pub fn spawn_buildings_meshes(
         mesh_handles: Vec::with_capacity(chunk_size),
     };
 
-    let min_y = coord.y * chunk_size as i32;
-    let min_x = coord.x * chunk_size as i32;
-    let max_x = coord.x * chunk_size as i32 + chunk_size as i32;
-    let max_y = coord.y * chunk_size as i32 + chunk_size as i32;
+    let min_row = coord.x * chunk_size as i32;
+    let min_col = coord.y * chunk_size as i32;
+    let max_row = min_row + chunk_size as i32;
+    let max_col = min_col + chunk_size as i32;
 
-    for row in min_x..max_x {
-        for col in min_y..max_y {
+    for row in min_row..max_row {
+        for col in min_col..max_col {
             let Some(tile) = memory.get(row as usize, col as usize) else {
                 continue;
             };
@@ -44,10 +45,11 @@ pub fn spawn_buildings_meshes(
 
             let handle = race_assets.get_building(building.index);
 
+            let center = hex::tile_center(row, col, tile_size);
+
             let entity = commands
                 .spawn((
-                    Transform::from_xyz((row as f32) * tile_size, 0.0, (col as f32) * tile_size)
-                        .with_scale(Vec3::splat(0.07)),
+                    Transform::from_xyz(center.x, 0.0, center.y).with_scale(Vec3::splat(0.07)),
                     WorldAssetRoot(handle.clone()),
                 ))
                 .id();

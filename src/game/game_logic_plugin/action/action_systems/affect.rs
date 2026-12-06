@@ -28,9 +28,9 @@ use crate::world::game_resources::data::unit::{
     CombatBasicStats, UniqueLevelAbility, UnitLevel, UnitType,
 };
 
-/// Chebyshev distance: the map is a square grid and diagonals count as one step.
+/// Hex distance between two tiles.
 fn distance(a: IVec2, b: IVec2) -> u16 {
-    (a.x - b.x).unsigned_abs().max((a.y - b.y).unsigned_abs()) as u16
+    crate::world::hex::distance(a, b)
 }
 
 /// Read-only snapshot of the attacker, taken before the target is borrowed.

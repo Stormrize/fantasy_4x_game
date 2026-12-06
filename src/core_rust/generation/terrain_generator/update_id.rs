@@ -1,6 +1,6 @@
 use crate::{
     core_rust::generation::races_generation::generate_cities::BuildingMapNoBevy,
-    world::game_resources::terrain_map::TerrainMap,
+    world::game_resources::terrain_map::TerrainMap, world::hex,
 };
 
 impl TerrainMap {
@@ -21,22 +21,17 @@ impl TerrainMap {
             }
 
             let id = building.id;
-            let center_row = (index / size) as isize;
-            let center_col = (index % size) as isize;
+            let center_row = (index / size) as i32;
+            let center_col = (index % size) as i32;
 
-            for row in center_row - radius..=center_row + radius {
-                if row < 0 || row >= size as isize {
+            for (row, col) in hex::within_radius(center_row, center_col, radius) {
+                if row < 0 || col < 0 || row as usize >= size || col as usize >= size {
                     continue;
                 }
-                for col in center_col - radius..=center_col + radius {
-                    if col < 0 || col >= size as isize {
-                        continue;
-                    }
 
-                    let tile_index = row as usize * size + col as usize;
-                    if self.map[tile_index].id.is_none() {
-                        self.map[tile_index].id = Some(id);
-                    }
+                let tile_index = row as usize * size + col as usize;
+                if self.map[tile_index].id.is_none() {
+                    self.map[tile_index].id = Some(id);
                 }
             }
         }
