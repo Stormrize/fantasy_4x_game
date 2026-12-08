@@ -59,11 +59,10 @@ fn generate_map_resources(config: &GenerationConfig) -> GeneratedMapResources {
     let mut terrain = TerrainMap::new_global_terrain_map(config, &perlin);
     let capitals_pos: CapitalsPos =
         CapitalsPos::calculate_player_positions_flood_fill(config, &terrain).unwrap();
-    let influence_map = PlayerInfluenceMap::flood_fill_balance(config, &capitals_pos);
+    let influence_map = PlayerInfluenceMap::flood_fill_balance(config, &terrain, &capitals_pos);
     terrain.final_terrain_map(config, &perlin, &influence_map);
     let fog = FogMap::new(config, &capitals_pos);
     let buildings = BuildingMapNoBevy::new(config, &capitals_pos, &terrain);
-    terrain.update_ids(&buildings);
     let resources = ResourceMap::new(config, &terrain, &buildings);
     let units = UnitsMapNoBevy::new(config, &capitals_pos);
 

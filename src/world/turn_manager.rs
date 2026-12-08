@@ -62,17 +62,25 @@ pub struct TurnManager {
     pub current_player: Option<Player>,
     pub game_mode: GameMode,
     pub starting_index: u16,
-    pub length: u16,
+    pub length_all: u16,
+    pub length_players: u16,
     pub phase: TurnPhase,
 }
 
 impl TurnManager {
-    pub fn new(id: Id, player_type: PlayerType, length: u16, game_mode: GameMode) -> Self {
+    pub fn new(
+        id: Id,
+        player_type: PlayerType,
+        length_players: u16,
+        length_all: u16,
+        game_mode: GameMode,
+    ) -> Self {
         Self {
-            starting_index: id.0,
-            length,
             current_player: Some(Player::new(id, player_type)),
             game_mode,
+            starting_index: id.0,
+            length_all,
+            length_players,
             phase: TurnPhase::default(),
         }
     }
@@ -82,13 +90,36 @@ impl TurnManager {
     /// Keeping the simulation slot separate from index `0` means the first
     /// index can still be a regular (e.g. remote) player's turn.
     pub fn next_turn(&mut self, game_logic_config: &GameLogicConfig) -> TurnTransition {
+        let barbarian_start = Id::BARBARIAN_RANGE.start as u16;
+        // Barbarians occupy `barbarian_start..barbarian_start + barbarian_count`.
+        let barbarian_count = self.length_all.saturating_sub(self.length_players);
+        let barbarian_end = barbarian_start + barbarian_count;
+
         let next_index = match self.current_player {
             // Leave the simulation slot and resume at the first player.
             None => Some(self.starting_index),
-            // Advance to the next player in the ring.
-            Some(current) if current.id.0 + 1 < self.length => Some(current.id.0 + 1),
-            // The last player hands over to the simulation slot.
-            Some(_) => None,
+            // Advance to the next regular player in the ring.
+            Some(current) if current.id.0 < self.length_players => {
+                if current.id.0 + 1 < self.length_players {
+                    Some(current.id.0 + 1)
+                } else if barbarian_count > 0 {
+                    // The last player hands over to the first barbarian.
+                    Some(barbarian_start)
+                } else {
+                    // The last player hands over to the simulation slot.
+                    None
+                }
+            }
+            // Advance to the next barbarian.
+            Some(current) => {
+                let next = current.id.0 + 1;
+                if next < barbarian_end {
+                    Some(next)
+                } else {
+                    // The last barbarian hands over to the simulation slot.
+                    None
+                }
+            }
         };
 
         let Some(index) = next_index else {

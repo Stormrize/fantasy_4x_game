@@ -170,12 +170,15 @@ pub fn update_fog_memory(
             // if the tile is not currently in the line of sight. `Ground` has
             // no render assets and is treated as empty terrain.
             let biome = world.terrain.get_biome(row, col);
-            tile.terrain = match biome.biome_type {
-                BiomeType::Ground => None,
-                _ => Some(LayerVisual::new(
-                    biome.owner_race(),
-                    biome.biome_type.index(),
-                )),
+            tile.terrain = match biome {
+                None => None,
+                Some(biome) => match biome.biome_type {
+                    BiomeType::Ground => None,
+                    _ => Some(LayerVisual::new(
+                        biome.owner_race(),
+                        biome.biome_type.index(),
+                    )),
+                },
             };
 
             if full_visible {

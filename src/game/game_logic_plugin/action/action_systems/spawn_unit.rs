@@ -5,7 +5,6 @@ use crate::game::game_logic_plugin::action::action_systems::fog_update::fog_upda
 use crate::game::game_logic_plugin::action::action_systems::{ActionCtx, tile};
 use crate::world::components::GameMode;
 use crate::world::game_resources::building_map::BuildingMap;
-use crate::world::game_resources::data::biome::BiomeType;
 use crate::world::game_resources::data::buffs_and_debuffs::{Buffs, Debuffs};
 use crate::world::game_resources::data::building::BuildingType;
 use crate::world::game_resources::data::unit::{
@@ -149,7 +148,7 @@ fn find_free_adjacent(
     y: usize,
 ) -> Option<(usize, usize)> {
     for (nx, ny) in crate::world::hex::neighbors(x, y, terrain.size) {
-        if terrain.get_biome_type(nx, ny) == BiomeType::Water {
+        if terrain.get_biome_type(nx, ny).is_none() {
             continue;
         }
         if units_map.is_some(nx, ny) || buildings_map.is_some(nx, ny) {

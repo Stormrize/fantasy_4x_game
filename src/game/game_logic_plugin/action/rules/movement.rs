@@ -20,12 +20,12 @@ pub const UNREACHABLE: u16 = u16::MAX;
 /// Номинальная стоимость входа на клетку: 0 — заблокировано
 /// (вода/неизвестно/враг), иначе 1..=3.
 #[inline]
-pub fn biome_cost(biome: BiomeType) -> u8 {
+pub fn biome_cost(biome: Option<BiomeType>) -> u8 {
     match biome {
-        BiomeType::Water => 0,
-        BiomeType::SmallBiome | BiomeType::Ground => 1,
-        BiomeType::MediumBiome => 2,
-        BiomeType::LargeBiome => 3,
+        None => 0,
+        Some(BiomeType::SmallBiome | BiomeType::Ground) => 1,
+        Some(BiomeType::MediumBiome) => 2,
+        Some(BiomeType::LargeBiome) => 3,
     }
 }
 
@@ -156,11 +156,11 @@ mod tests {
 
     #[test]
     fn biome_costs_are_mapped() {
-        assert_eq!(biome_cost(BiomeType::Water), 0);
-        assert_eq!(biome_cost(BiomeType::Ground), 1);
-        assert_eq!(biome_cost(BiomeType::SmallBiome), 1);
-        assert_eq!(biome_cost(BiomeType::MediumBiome), 2);
-        assert_eq!(biome_cost(BiomeType::LargeBiome), 3);
+        assert_eq!(biome_cost(None), 0);
+        assert_eq!(biome_cost(Some(BiomeType::Ground)), 1);
+        assert_eq!(biome_cost(Some(BiomeType::SmallBiome)), 1);
+        assert_eq!(biome_cost(Some(BiomeType::MediumBiome)), 2);
+        assert_eq!(biome_cost(Some(BiomeType::LargeBiome)), 3);
     }
 
     #[test]

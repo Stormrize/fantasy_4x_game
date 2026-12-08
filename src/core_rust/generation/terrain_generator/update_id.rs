@@ -1,8 +1,9 @@
+#[cfg(false)]
 use crate::{
     core_rust::generation::races_generation::generate_cities::BuildingMapNoBevy,
-    world::game_resources::terrain_map::TerrainMap, world::hex,
+    world::components::Id, world::game_resources::terrain_map::TerrainMap, world::hex,
 };
-
+#[cfg(false)]
 impl TerrainMap {
     pub fn update_ids(&mut self, buildings: &BuildingMapNoBevy) {
         let size = self.size;
@@ -16,7 +17,10 @@ impl TerrainMap {
             let Some(building) = building else {
                 continue;
             };
-            if self.map[index].id.is_some() {
+            let already_owned = self.map[index]
+                .as_ref()
+                .is_some_and(|biome| biome.id != Id::default());
+            if already_owned {
                 continue;
             }
 
@@ -30,8 +34,10 @@ impl TerrainMap {
                 }
 
                 let tile_index = row as usize * size + col as usize;
-                if self.map[tile_index].id.is_none() {
-                    self.map[tile_index].id = Some(id);
+                if let Some(biome) = self.map[tile_index].as_mut()
+                    && biome.id == Id::default()
+                {
+                    biome.id = id;
                 }
             }
         }

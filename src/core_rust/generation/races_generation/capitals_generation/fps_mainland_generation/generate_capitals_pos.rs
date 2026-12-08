@@ -7,6 +7,11 @@ use crate::core_rust::generation::races_generation::capitals_generation::{
 use crate::world::game_configs::GenerationConfig;
 use crate::world::game_resources::terrain_map::TerrainMap;
 
+/// A couple of Lloyd passes even out the farthest-point seeds while keeping
+/// the layout a little irregular. Twenty would turn it into a near-perfect
+/// grid; two keeps some randomness.
+const LLOYD_ITERATIONS: usize = 2;
+
 impl CapitalsPos {
     pub fn calculate_player_positions_flood_fill(
         config: &GenerationConfig,
@@ -38,7 +43,8 @@ impl CapitalsPos {
             return None;
         }
 
-        let seeds = farthest_point_seeds(&land, players.len(), terrain_size, &mut rng);
+        let mut seeds = farthest_point_seeds(&land, players.len(), terrain_size, &mut rng);
+        lloyd_relax(&mut seeds, &land, terrain_size, LLOYD_ITERATIONS);
 
         let spawn_points = players
             .iter()

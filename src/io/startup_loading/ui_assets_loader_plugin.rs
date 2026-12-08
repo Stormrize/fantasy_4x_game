@@ -28,6 +28,7 @@ define_manifests!(
     "../../../assets/core/manifests/fire_mages_identifier.ron",
     "../../../assets/core/manifests/water_mages_identifier.ron",
     "../../../assets/core/manifests/stone_mages_identifier.ron",
+    "../../../assets/core/manifests/barbarian_identifier.ron"
 );
 
 // raw data

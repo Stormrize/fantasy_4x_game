@@ -2,6 +2,7 @@
 use bevy::prelude::{Commands, NextState};
 use rand::prelude::SliceRandom;
 use rand::random_range;
+use smol_str::SmolStr;
 
 use super::components::PendingGameSetup;
 use crate::app_state::AppState;
@@ -19,7 +20,12 @@ pub fn start_local_game(
 ) {
     let seed = random_range(0..u32::MAX);
 
-    let mut possible_races: Vec<PlayerRace> = races_ui_registry.0.keys().cloned().collect();
+    let mut possible_races: Vec<PlayerRace> = races_ui_registry
+        .0
+        .keys()
+        .filter(|race| race.0 != "Barbarian")
+        .cloned()
+        .collect();
 
     if !possible_races.contains(&chosen_race) {
         panic!("race was not found in races ui registry! Look Up initial loading");
@@ -36,13 +42,26 @@ pub fn start_local_game(
     selected_races.push(chosen_race.clone());
     selected_races.extend(possible_races.into_iter().take(bots_amount - 1));
 
-    let races = selected_races
+    let mut races = selected_races
         .into_iter()
         .enumerate()
         .map(|(i, race)| (Id(i as u16), race))
         .collect::<Vec<(Id, PlayerRace)>>();
 
-    let length = races.len() as u16;
+    let length_players = races.len() as u16;
+
+    let barbarian_amount = pending.map_size as usize / races.len();
+
+    let mut counter = Id::BARBARIAN_RANGE.start;
+    for i in 0..barbarian_amount {
+        races.push((
+            Id(counter as u16),
+            PlayerRace::new(SmolStr::new("Barbarian")),
+        ));
+        counter += i;
+    }
+
+    let length_all = races.len() as u16;
 
     let local_config = LocalPlayerConfig {
         seed,
@@ -54,7 +73,8 @@ pub fn start_local_game(
     commands.insert_resource(TurnManager::new(
         id,
         PlayerType::Human,
-        length,
+        length_players,
+        length_all,
         GameMode::Offline,
     ));
 

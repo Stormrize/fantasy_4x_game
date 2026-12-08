@@ -19,7 +19,7 @@ impl FogMap {
                 false, // debug for now
                 all_bots.clone(),
                 false, //debug for now
-                all_bots
+                all_bots.clone(),
             );
             terrain_size * terrain_size
         ];
@@ -29,6 +29,10 @@ impl FogMap {
         // todo
         for ((id, _), coord) in capital_coord.data.iter() {
             let is_player = *id == config.players[0].0;
+            // Bot ids are not contiguous: barbarians use `Id::BARBARIAN_RANGE`
+            // (100..400), so index the fog vectors by the bot's position instead
+            // of assuming `id - 1`.
+            let bot_slot = all_bots.iter().position(|(bot_id, _)| bot_id == id);
 
             println!("capital_coord: {}, {}", coord.0, coord.1);
 
@@ -43,9 +47,9 @@ impl FogMap {
                     if is_player {
                         data[index].general_visible_player = true;
                         data[index].full_visible_player = true;
-                    } else {
-                        data[index].general_visible_bots[(id.0 - 1) as usize] = (*id, true);
-                        data[index].full_visible_bots[(id.0 - 1) as usize] = (*id, true);
+                    } else if let Some(slot) = bot_slot {
+                        data[index].general_visible_bots[slot] = (*id, true);
+                        data[index].full_visible_bots[slot] = (*id, true);
                     }
                 }
             }
@@ -55,7 +59,7 @@ impl FogMap {
             map: data,
             size: terrain_size,
             // debug for now: весь туман раскрыт локальному игроку
-            debug_full_visibility: false,
+            debug_full_visibility: true,
         }
     }
 }

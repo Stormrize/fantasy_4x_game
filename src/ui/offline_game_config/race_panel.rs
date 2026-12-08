@@ -24,6 +24,9 @@ pub fn spawn_race_panel(
     races: &HashMap<PlayerRace, UiRaceData>,
 ) {
     for (race, data) in races {
+        if race.0 == "Barbarian" {
+            continue;
+        }
         spawn_race_icon(commands, parent, menu_root, race.clone(), data.clone());
     }
 }

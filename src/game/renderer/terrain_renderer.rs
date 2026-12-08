@@ -46,6 +46,10 @@ pub fn spawn_terrain_meshes(
                 continue;
             };
 
+            if config.assets_registry.get(&terrain.race).is_none() {
+                continue;
+            }
+
             let handle = config
                 .assets_registry
                 .get(&terrain.race)

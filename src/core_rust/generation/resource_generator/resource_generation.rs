@@ -79,11 +79,11 @@ fn generate_common(
     }
 }
 
-fn common_kind_for_biome(biome: BiomeType) -> Option<CommonKind> {
+fn common_kind_for_biome(biome: Option<BiomeType>) -> Option<CommonKind> {
     match biome {
-        BiomeType::SmallBiome => Some(CommonKind::Food),
-        BiomeType::MediumBiome => Some(CommonKind::Gold),
-        BiomeType::LargeBiome => Some(CommonKind::Science),
+        Some(BiomeType::SmallBiome) => Some(CommonKind::Food),
+        Some(BiomeType::MediumBiome) => Some(CommonKind::Gold),
+        Some(BiomeType::LargeBiome) => Some(CommonKind::Science),
         _ => None,
     }
 }
@@ -106,8 +106,11 @@ fn place_common(
         return;
     };
 
-    let biome = terrain.get_biome(row, col);
-    let Some(kind) = common_kind_for_biome(biome.biome_type) else {
+    let Some(biome) = terrain.get_biome(row, col) else {
+        return;
+    };
+
+    let Some(kind) = common_kind_for_biome(Some(biome.biome_type)) else {
         return;
     };
 
@@ -117,7 +120,7 @@ fn place_common(
     map[row * size + col] = Some(ResourceType::Common(CommonResource {
         kind,
         amount,
-        owner_id: biome.id,
+        owner_id: Some(biome.id),
         owner_race: biome.owner_race.clone(),
     }));
 }
@@ -138,8 +141,7 @@ fn generate_rare(
 
     for row in 0..size {
         for col in 0..size {
-            let biome = terrain.get_biome(row, col);
-            if biome.biome_type == BiomeType::Water {
+            if terrain.get_biome(row, col).is_none() {
                 continue;
             }
             if buildings.is_some(row, col) {
@@ -184,7 +186,10 @@ fn generate_rare(
         let kind = pick_rare_kind(rng);
         let power = rare_power(kind, row, col, size);
 
-        let owner_race = terrain.get_biome(row, col).owner_race.clone();
+        let Some(biome) = terrain.get_biome(row, col) else {
+            continue;
+        };
+        let owner_race = biome.owner_race.clone();
 
         map[row * size + col] = Some(ResourceType::Rare(RareResource {
             kind,

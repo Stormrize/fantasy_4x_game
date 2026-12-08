@@ -88,8 +88,8 @@ impl CapitalsPos {
 
                     for (x, y) in candidates {
                         match global_terrain.get_biome_type(x, y) {
-                            BiomeType::Water => continue,
-                            BiomeType::Ground => {
+                            None => continue,
+                            Some(BiomeType::Ground) => {
                                 found_pos = Some((x, y));
                                 break;
                             }

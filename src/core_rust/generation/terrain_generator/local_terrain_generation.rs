@@ -41,12 +41,8 @@ fn apply_local_biomes(
         let col = tile_index % size;
 
         // Вода остаётся водой: игроку достаётся только та, что рядом со столицей.
-        if terrain_map.get_biome_type(row, col) == BiomeType::Water {
-            terrain_map.map[tile_index] = Biome {
-                biome_type: BiomeType::Water,
-                id: None,
-                owner_race: cell.player_race.clone(),
-            };
+        if terrain_map.get_biome_type(row, col).is_none() {
+            terrain_map.map[tile_index] = None;
             continue;
         }
 
@@ -69,11 +65,11 @@ fn apply_local_biomes(
             .clamp(0.0, 1.0)
             * 255.0) as u8;
 
-        terrain_map.map[tile_index] = Biome {
+        terrain_map.map[tile_index] = Some(Biome {
             biome_type: choose_local_biome(value, config),
-            id: None,
+            id: cell.id,
             owner_race: cell.player_race.clone(),
-        };
+        });
     }
 }
 

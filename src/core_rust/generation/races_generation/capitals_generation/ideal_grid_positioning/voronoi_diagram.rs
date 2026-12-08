@@ -31,7 +31,8 @@ impl PlayerInfluenceMap {
         let mut cells = player_terrain_data
             .data
             .iter()
-            .map(|((_, race), coord)| PlayerInfluenceCell {
+            .map(|((id, race), coord)| PlayerInfluenceCell {
+                id: *id,
                 player_race: race.clone(),
                 capital: *coord,
                 tile_indices: Vec::new(),

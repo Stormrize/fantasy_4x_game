@@ -11,6 +11,7 @@ pub struct CapitalsPos {
 }
 
 pub struct PlayerInfluenceCell {
+    pub id: Id,
     pub player_race: PlayerRace,
     pub capital: CapitalCoord,
     pub tile_indices: Vec<usize>,

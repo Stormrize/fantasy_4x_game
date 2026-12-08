@@ -33,6 +33,7 @@ pub fn build_online_config(
         Id(0),
         PlayerType::Human,
         3,
+        6,
         GameMode::Online,
     ));
 
