@@ -11,10 +11,10 @@ pub fn gather_entity(ctx: &mut ActionCtx, pos: IVec2) {
     let Some((x, y)) = tile(pos, ctx.resource_map.size) else {
         return;
     };
-    let Some(helper) = ctx.units_map.get(x, y) else {
+    let Some(gatherer) = ctx.units_map.get(x, y) else {
         return;
     };
-    let Ok((helper_id, ..)) = ctx.helpers.get(helper) else {
+    let Ok((helper_id, _, mut stats)) = ctx.helpers.get_mut(gatherer) else {
         return;
     };
     let helper_id = *helper_id;
@@ -68,12 +68,17 @@ pub fn gather_entity(ctx: &mut ActionCtx, pos: IVec2) {
             if matches!(ctx.turn_manager.game_mode, GameMode::Online) {
                 // TODO: send http request
             }
-
+            stats.build_gather_points -= 1;
             player.inventory.push(rare.clone())
         }
     }
 
     ctx.resource_map.set(x, y, None);
     ctx.render_gather
-        .write(RenderGatherEntity { entity: helper });
+        .write(RenderGatherEntity { entity: gatherer });
+    stats.build_gather_points -= 1;
+    if stats.build_gather_points == 0 {
+        ctx.units_map.set(x, y, None);
+        ctx.commands.entity(gatherer).despawn();
+    }
 }

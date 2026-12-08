@@ -16,7 +16,7 @@ pub fn building_for_biome(biome: BiomeType) -> Option<BuildingType> {
         BiomeType::SmallBiome => Some(BuildingType::House),
         BiomeType::MediumBiome => Some(BuildingType::MediumBuilding),
         BiomeType::LargeBiome => Some(BuildingType::LargeBuilding),
-        _ => None,
+        BiomeType::Ground => None,
     }
 }
 
@@ -47,15 +47,20 @@ pub fn build_entity(ctx: &mut ActionCtx, pos: IVec2, building_type: Option<Build
     let Some(current_player) = ctx.turn_manager.current_player else {
         return;
     };
-    if builder_id != current_player.id || stats.build_gather_points == 0 {
+
+    let Some(biome) = ctx.terrain.get_biome(x, y) else {
+        return;
+    };
+
+    if builder_id != current_player.id || stats.build_gather_points == 0 || builder_id != biome.id {
         return;
     }
 
-    let biome = ctx.terrain.get_biome_type(x, y);
-    let Some(building_type) = building_type.or_else(|| building_for_biome(biome)) else {
+    let biome_type = biome.biome_type;
+    let Some(building_type) = building_type.or_else(|| building_for_biome(biome_type)) else {
         return;
     };
-    if !biome_matches(building_type, biome) || ctx.buildings_map.is_some(x, y) {
+    if !biome_matches(building_type, biome_type) || ctx.buildings_map.is_some(x, y) {
         return;
     }
 
