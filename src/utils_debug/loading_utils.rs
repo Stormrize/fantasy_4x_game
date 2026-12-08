@@ -1,6 +1,4 @@
-use crate::io::in_game_loading::buildings_data_loader_plugin::BuildingsData;
 use crate::io::in_game_loading::game_assets_loader_plugin::RawRaceAssets;
-use crate::io::in_game_loading::units_data_loader_plugin::UnitsData;
 use crate::world::components::{Id, PlayerRace};
 use crate::world::game_configs::UiConfig;
 use bevy::asset::{AssetServer, Handle, LoadState};
@@ -22,40 +20,6 @@ pub fn load_raw_game_assets(
         let visual_path = &races_ui_registry.ui_race_data_of(&race.1).visual_path;
         let raw_visual_data: Handle<RawRaceAssets> = asset_server.load(visual_path);
         vec.push((race.1.clone(), raw_visual_data));
-    }
-}
-
-pub fn load_buildings_data(
-    races: &Vec<(Id, PlayerRace)>,
-    races_ui_registry: &UiConfig,
-    asset_server: &AssetServer,
-    vec: &mut Vec<(PlayerRace, Handle<BuildingsData>)>,
-) {
-    for race in races {
-        if vec.iter().any(|(existing, _)| existing == &race.1) {
-            continue;
-        }
-        let building_data_path = &races_ui_registry
-            .ui_race_data_of(&race.1)
-            .building_data_path;
-        let buildings_data: Handle<BuildingsData> = asset_server.load(building_data_path);
-        vec.push((race.1.clone(), buildings_data));
-    }
-}
-
-pub fn load_units_data(
-    races: &[(Id, PlayerRace)],
-    races_ui_registry: &UiConfig,
-    asset_server: &AssetServer,
-    vec: &mut Vec<(PlayerRace, Handle<UnitsData>)>,
-) {
-    for race in races {
-        if vec.iter().any(|(existing, _)| existing == &race.1) {
-            continue;
-        }
-        let unit_data_path = &races_ui_registry.ui_race_data_of(&race.1).unit_data_path;
-        let units_data: Handle<UnitsData> = asset_server.load(unit_data_path);
-        vec.push((race.1.clone(), units_data));
     }
 }
 

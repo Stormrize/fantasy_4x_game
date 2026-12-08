@@ -6,17 +6,13 @@ use bevy_persistent::Persistent;
 
 use crate::{
     io::{
-        in_game_loading::{
-            buildings_data_loader_plugin::RacesBuildingsData,
-            game_assets_loader_plugin::RacesAssetsRegistry,
-            units_data_loader_plugin::RacesUnitsData,
-        },
+        in_game_loading::game_assets_loader_plugin::RacesAssetsRegistry,
         startup_loading::setting_loader_saver_plugin::SettingsConfig,
     },
     ui::in_game_asset_loading::BuildConfigs,
     world::game_configs::{
         CameraConfig, ConfigType, GameLogicConfig, GameModeConfig, PlayerConfig, PlayerData,
-        Players, RenderConfig,
+        Players, RenderConfig, UiConfig,
     },
 };
 
@@ -24,9 +20,8 @@ pub(super) fn build_game_configs(
     _event: On<BuildConfigs>,
     settings: Res<Persistent<SettingsConfig>>,
     config: Res<ConfigType>,
+    ui_config: Res<UiConfig>,
     mut races_assets_data: ResMut<RacesAssetsRegistry>,
-    mut units_data: ResMut<RacesUnitsData>,
-    mut buildings_data: ResMut<RacesBuildingsData>,
     mut commands: Commands,
 ) {
     let player_config = config.player_config;
@@ -37,13 +32,7 @@ pub(super) fn build_game_configs(
         &mut races_assets_data,
         &mut commands,
     );
-    build_game_logic_config(
-        &mut units_data,
-        &mut buildings_data,
-        player_config,
-        &config.game_mode,
-        &mut commands,
-    );
+    build_game_logic_config(&ui_config, player_config, &config.game_mode, &mut commands);
 }
 
 fn build_camera_config(
@@ -56,19 +45,21 @@ fn build_camera_config(
 }
 
 fn build_game_logic_config(
-    units_data: &mut RacesUnitsData,
-    buildings_data: &mut RacesBuildingsData,
+    ui_config: &UiConfig,
     player_config: PlayerConfig,
     game_mode: &GameModeConfig,
     commands: &mut Commands,
 ) {
-    let units_data = std::mem::take(&mut units_data.0);
-    let buildings_data = std::mem::take(&mut buildings_data.0);
-
     match game_mode {
         GameModeConfig::Local(config) => {
-            let game_logic_config =
-                GameLogicConfig::new(units_data, buildings_data, player_config, config);
+            // `UiConfig` already holds the startup-loaded data for every race,
+            // so the game logic just clones the relevant stats out of it.
+            let game_logic_config = GameLogicConfig::new(
+                ui_config.units_data.clone(),
+                ui_config.buildings_data.clone(),
+                player_config,
+                config,
+            );
             commands.insert_resource(game_logic_config);
 
             let players = config
@@ -83,9 +74,6 @@ fn build_game_logic_config(
             // await config
         }
     }
-
-    commands.remove_resource::<RacesBuildingsData>();
-    commands.remove_resource::<RacesUnitsData>();
 }
 
 fn build_render_config(

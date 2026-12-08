@@ -173,7 +173,7 @@ impl Plugin for RaceManifestsLoader {
     fn build(&self, app: &mut App) {
         app.init_state::<RaceLoadingState>()
             .init_resource::<RacesUiData>()
-            .add_systems(OnEnter(RaceLoadingState::Ready), start_loading_races)
+            .add_systems(OnEnter(RaceLoadingState::Loading), start_loading_races)
             .add_systems(
                 Update,
                 race_loading_ready

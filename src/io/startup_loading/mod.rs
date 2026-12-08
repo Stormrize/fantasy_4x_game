@@ -7,17 +7,21 @@ use bevy::{
 use crate::{
     app_state::AppState,
     io::startup_loading::{
+        buildings_data_loader_plugin::BuildingsDataLoader,
         fonts_loader_plugin::{FontsLoader, FontsLoadingState},
         localization_loader_plugin::{LocalizationLoader, LocalizationState},
         setting_loader_saver_plugin::PlayerSettings,
         ui_assets_loader_plugin::{RaceLoadingState, RaceManifestsLoader},
+        units_data_loader_plugin::UnitsDataLoader,
     },
 };
 
+pub mod buildings_data_loader_plugin;
 pub mod fonts_loader_plugin;
 pub mod localization_loader_plugin;
 pub mod setting_loader_saver_plugin;
 pub mod ui_assets_loader_plugin;
+pub mod units_data_loader_plugin;
 
 pub(super) struct InitialLoader;
 
@@ -26,6 +30,8 @@ impl Plugin for InitialLoader {
         app.add_plugins(PlayerSettings)
             .add_plugins(LocalizationLoader)
             .add_plugins(RaceManifestsLoader)
+            .add_plugins(UnitsDataLoader)
+            .add_plugins(BuildingsDataLoader)
             .add_plugins(FontsLoader)
             .add_systems(OnEnter(AppState::InitialAssetLoading), start_loading);
     }

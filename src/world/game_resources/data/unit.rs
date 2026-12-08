@@ -1,4 +1,4 @@
-use bevy::prelude::{Bundle, Component};
+use bevy::prelude::{Asset, Bundle, Component, TypePath};
 use serde::Deserialize;
 use smol_str::SmolStr;
 
@@ -90,6 +90,11 @@ impl LevelCost {
 
 #[derive(Component, Deserialize, Debug, Clone)]
 pub struct CurrentHp(pub u16);
+
+/// Полный набор данных юнитов одной расы. Читается из RON-ассета
+/// (`units_data.ron`) при стартовой загрузке.
+#[derive(Asset, TypePath, Deserialize, Debug, Clone)]
+pub struct UnitsData(pub [CombatUnitData; 3]);
 
 #[derive(Bundle, Deserialize, Debug, Clone)]
 pub struct CombatUnitData {

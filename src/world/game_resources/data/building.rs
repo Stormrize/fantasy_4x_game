@@ -1,4 +1,4 @@
-use bevy::prelude::{Bundle, Component};
+use bevy::prelude::{Asset, Bundle, Component, TypePath};
 use serde::Deserialize;
 
 use crate::world::components::{Cost, Food, Gold, Id, PlayerRace, Science};
@@ -137,6 +137,11 @@ impl Levels {
         &self.0[level as usize]
     }
 }
+
+/// Данные всех зданий одной расы. Читаются из RON-ассета
+/// (`building_data.ron`) при стартовой загрузке.
+#[derive(Asset, TypePath, Deserialize, Debug, Clone)]
+pub struct BuildingsData(pub Vec<BuildingData>);
 
 #[derive(Bundle, Deserialize, Debug, Clone)]
 pub struct BuildingData {

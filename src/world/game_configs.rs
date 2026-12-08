@@ -1,12 +1,12 @@
-use crate::io::in_game_loading::buildings_data_loader_plugin::BuildingsData;
-use crate::io::in_game_loading::units_data_loader_plugin::UnitsData;
 use crate::io::startup_loading::fonts_loader_plugin::Fonts;
 use crate::io::startup_loading::localization_loader_plugin::{Language, Localization};
 use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
 use crate::world::components::{
     AiDifficulty, Food, Gold, Id, Mana, MapShape, MapSize, PlayerRace, PlayerType, Science,
 };
+use crate::world::game_resources::data::building::BuildingsData;
 use crate::world::game_resources::data::ui_race_data::UiRaceData;
+use crate::world::game_resources::data::unit::UnitsData;
 use crate::world::game_resources::data::visual_race_data::RaceAssets;
 use bevy::asset::Handle;
 use bevy::platform::collections::HashMap;
@@ -176,6 +176,11 @@ impl RenderConfig {
 pub struct UiConfig {
     /// Per-race UI data (icons, manifest paths, descriptions).
     pub races_data: HashMap<PlayerRace, UiRaceData>,
+    /// Unit stats for every race, loaded once at startup so both the UI and
+    /// the in-game logic can read them from a single place.
+    pub units_data: HashMap<PlayerRace, UnitsData>,
+    /// Building stats for every race, loaded once at startup.
+    pub buildings_data: HashMap<PlayerRace, BuildingsData>,
     /// Loaded localization tables, keyed by language.
     pub localization: Localization,
     /// Fonts for each supported language.
@@ -185,6 +190,16 @@ pub struct UiConfig {
 impl UiConfig {
     pub fn ui_race_data_of(&self, player: &PlayerRace) -> &UiRaceData {
         &self.races_data[player]
+    }
+
+    /// Unit data for `race`, or `None` if the race has no loaded units asset.
+    pub fn units_data_of(&self, race: &PlayerRace) -> Option<&UnitsData> {
+        self.units_data.get(race)
+    }
+
+    /// Building data for `race`, or `None` if the race has no loaded buildings asset.
+    pub fn buildings_data_of(&self, race: &PlayerRace) -> Option<&BuildingsData> {
+        self.buildings_data.get(race)
     }
 
     /// Font handle for the currently selected language.

@@ -1,46 +1,43 @@
 use bevy::app::{App, Plugin, Update};
-use bevy::asset::{Asset, AssetServer, Handle};
+use bevy::asset::{AssetServer, Assets, Handle};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::{
-    AppExtStates, Assets, Commands, IntoScheduleConfigs, NextState, OnEnter, Res, ResMut, Resource,
-    States, TypePath, in_state,
+    AppExtStates, Commands, IntoScheduleConfigs, NextState, OnEnter, Res, ResMut, Resource, States,
+    in_state,
 };
 use bevy_common_assets::ron::RonAssetPlugin;
-use serde::Deserialize;
 
-use crate::utils_debug::loading_utils::{all_data_loaded, load_units_data};
+use crate::io::startup_loading::ui_assets_loader_plugin::{RaceLoadingState, RacesUiData};
+use crate::utils_debug::loading_utils::all_data_loaded;
 use crate::world::components::PlayerRace;
-use crate::world::game_configs::{ConfigType, GameModeConfig, UiConfig};
-use crate::world::game_resources::data::unit::CombatUnitData;
+use crate::world::game_resources::data::unit::UnitsData;
 
 #[derive(Resource, Debug, Default)]
 pub struct RawRacesUnitsData(pub Vec<(PlayerRace, Handle<UnitsData>)>);
+
+/// Unit data for every race, collected during startup and later folded into
+/// [`UiConfig`](crate::world::game_configs::UiConfig).
 #[derive(Resource, Debug, Default)]
 pub struct RacesUnitsData(pub HashMap<PlayerRace, UnitsData>);
 
-#[derive(Asset, TypePath, Deserialize, Debug, Clone)]
-pub struct UnitsData(pub [CombatUnitData; 3]);
+/// Race manifests are parsed on entering [`RaceLoadingState::Ready`], so the
+/// unit assets can only be queued once that registry exists.
+fn queue_units_data_loading(mut next_state: ResMut<NextState<UnitsDataLoadingState>>) {
+    next_state.set(UnitsDataLoadingState::Loading);
+}
 
 fn start_loading_units_data(
     mut commands: Commands,
-    config: Res<ConfigType>,
-    races_ui_registry: Res<UiConfig>,
+    races_ui_registry: Res<RacesUiData>,
     asset_server: Res<AssetServer>,
 ) {
-    let mut vec;
+    let mut vec = Vec::with_capacity(races_ui_registry.races_data.len());
 
-    match &config.game_mode {
-        GameModeConfig::Local(config) => {
-            let races = &config.races;
-            vec = Vec::with_capacity(races.len());
-            load_units_data(races, &races_ui_registry, &asset_server, &mut vec);
-        }
-        GameModeConfig::Multiplayer(config) => {
-            let allowed_races = &config.races;
-            vec = Vec::with_capacity(allowed_races.len());
-            load_units_data(allowed_races, &races_ui_registry, &asset_server, &mut vec);
-        }
+    for (race, race_data) in &races_ui_registry.races_data {
+        let units_data: Handle<UnitsData> = asset_server.load(&race_data.unit_data_path);
+        vec.push((race.clone(), units_data));
     }
+
     commands.insert_resource(RawRacesUnitsData(vec));
 }
 
@@ -90,6 +87,7 @@ impl Plugin for UnitsDataLoader {
             .init_resource::<RawRacesUnitsData>()
             .init_resource::<RacesUnitsData>()
             .add_plugins(RonAssetPlugin::<UnitsData>::new(&["ron"]))
+            .add_systems(OnEnter(RaceLoadingState::Ready), queue_units_data_loading)
             .add_systems(
                 OnEnter(UnitsDataLoadingState::Loading),
                 start_loading_units_data,

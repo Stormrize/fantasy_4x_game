@@ -1,45 +1,43 @@
-use crate::utils_debug::loading_utils::{all_data_loaded, load_buildings_data};
-use crate::world::components::PlayerRace;
-use crate::world::game_configs::{ConfigType, GameModeConfig, UiConfig};
-use crate::world::game_resources::data::building::BuildingData;
 use bevy::app::{App, Plugin, Update};
-use bevy::asset::{Asset, AssetServer, Assets, Handle};
+use bevy::asset::{AssetServer, Assets, Handle};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::{
     AppExtStates, Commands, IntoScheduleConfigs, NextState, OnEnter, Res, ResMut, Resource, States,
-    TypePath, in_state,
+    in_state,
 };
 use bevy_common_assets::ron::RonAssetPlugin;
-use serde::Deserialize;
+
+use crate::io::startup_loading::ui_assets_loader_plugin::{RaceLoadingState, RacesUiData};
+use crate::utils_debug::loading_utils::all_data_loaded;
+use crate::world::components::PlayerRace;
+use crate::world::game_resources::data::building::BuildingsData;
 
 #[derive(Resource, Debug, Default)]
 pub struct RawRacesBuildingsData(pub Vec<(PlayerRace, Handle<BuildingsData>)>);
 
+/// Building data for every race, collected during startup and later folded into
+/// [`UiConfig`](crate::world::game_configs::UiConfig).
 #[derive(Resource, Debug, Default)]
 pub struct RacesBuildingsData(pub HashMap<PlayerRace, BuildingsData>);
-#[derive(Asset, TypePath, Deserialize, Debug, Clone)]
-pub struct BuildingsData(pub Vec<BuildingData>);
+
+/// Race manifests are parsed on entering [`RaceLoadingState::Ready`], so the
+/// building assets can only be queued once that registry exists.
+fn queue_buildings_data_loading(mut next_state: ResMut<NextState<BuildingsDataLoadingState>>) {
+    next_state.set(BuildingsDataLoadingState::Loading);
+}
 
 fn start_loading_buildings_data(
     mut commands: Commands,
-    config: Res<ConfigType>,
-    races_ui_registry: Res<UiConfig>,
+    races_ui_registry: Res<RacesUiData>,
     asset_server: Res<AssetServer>,
 ) {
-    let mut vec;
+    let mut vec = Vec::with_capacity(races_ui_registry.races_data.len());
 
-    match &config.game_mode {
-        GameModeConfig::Local(config) => {
-            let races = &config.races;
-            vec = Vec::with_capacity(races.len());
-            load_buildings_data(races, &races_ui_registry, &asset_server, &mut vec);
-        }
-        GameModeConfig::Multiplayer(config) => {
-            let allowed_races = &config.races;
-            vec = Vec::with_capacity(allowed_races.len());
-            load_buildings_data(allowed_races, &races_ui_registry, &asset_server, &mut vec);
-        }
+    for (race, race_data) in &races_ui_registry.races_data {
+        let buildings_data: Handle<BuildingsData> = asset_server.load(&race_data.building_data_path);
+        vec.push((race.clone(), buildings_data));
     }
+
     commands.insert_resource(RawRacesBuildingsData(vec));
 }
 
@@ -87,7 +85,9 @@ impl Plugin for BuildingsDataLoader {
     fn build(&self, app: &mut App) {
         app.init_state::<BuildingsDataLoadingState>()
             .init_resource::<RawRacesBuildingsData>()
+            .init_resource::<RacesBuildingsData>()
             .add_plugins(RonAssetPlugin::<BuildingsData>::new(&["ron"]))
+            .add_systems(OnEnter(RaceLoadingState::Ready), queue_buildings_data_loading)
             .add_systems(
                 OnEnter(BuildingsDataLoadingState::Loading),
                 start_loading_buildings_data,
