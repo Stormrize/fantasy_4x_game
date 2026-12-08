@@ -17,9 +17,8 @@ pub use components::PendingGameSetup;
 
 use crate::app_state::AppState;
 use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
-use crate::io::startup_loading::ui_assets_loader_plugin::RacesUiRegistry;
-use crate::ui::UiContext;
 use crate::ui::colors::{COLOR_PANEL_BG, COLOR_SIDEBAR_BG};
+use crate::world::game_configs::UiConfig;
 
 pub struct OfflineGameConfig;
 
@@ -31,9 +30,8 @@ impl Plugin for OfflineGameConfig {
 
 fn spawn_setup_menu(
     mut commands: Commands,
-    races_ui_registry: Res<RacesUiRegistry>,
     settings: Res<Persistent<SettingsConfig>>,
-    ui: UiContext,
+    ui: Res<UiConfig>,
 ) {
     let language = settings.language;
     let fonts = &ui.fonts;
@@ -81,6 +79,6 @@ fn spawn_setup_menu(
         ))
         .id();
 
-    race_panel::spawn_race_panel(&mut commands, content, panel, &races_ui_registry.0);
+    race_panel::spawn_race_panel(&mut commands, content, panel, &ui.races_data);
     sidebar::spawn_sidebar(&mut commands, sidebar, &ui.localization, fonts, language);
 }

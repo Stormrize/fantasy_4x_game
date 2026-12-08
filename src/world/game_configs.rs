@@ -1,12 +1,17 @@
 use crate::io::in_game_loading::buildings_data_loader_plugin::BuildingsData;
 use crate::io::in_game_loading::units_data_loader_plugin::UnitsData;
+use crate::io::startup_loading::fonts_loader_plugin::Fonts;
+use crate::io::startup_loading::localization_loader_plugin::{Language, Localization};
 use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
 use crate::world::components::{
     AiDifficulty, Food, Gold, Id, Mana, MapShape, MapSize, PlayerRace, PlayerType, Science,
 };
-use crate::world::ui_and_graphic_resources::data::visual_race_data::RaceAssets;
+use crate::world::game_resources::data::ui_race_data::UiRaceData;
+use crate::world::game_resources::data::visual_race_data::RaceAssets;
+use bevy::asset::Handle;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::Resource;
+use bevy::text::Font;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,6 +169,32 @@ impl RenderConfig {
             chunk_size: settings_config.chunk_size,
             tile_size: settings_config.tile_size,
         }
+    }
+}
+
+#[derive(Resource, Default, Debug)]
+pub struct UiConfig {
+    /// Per-race UI data (icons, manifest paths, descriptions).
+    pub races_data: HashMap<PlayerRace, UiRaceData>,
+    /// Loaded localization tables, keyed by language.
+    pub localization: Localization,
+    /// Fonts for each supported language.
+    pub fonts: Fonts,
+}
+
+impl UiConfig {
+    pub fn ui_race_data_of(&self, player: &PlayerRace) -> &UiRaceData {
+        &self.races_data[player]
+    }
+
+    /// Font handle for the currently selected language.
+    pub fn font(&self, language: Language) -> Handle<Font> {
+        self.fonts.get(language).clone()
+    }
+
+    /// Translated string for `key` in the given language.
+    pub fn get<'a>(&'a self, language: Language, key: &'a str) -> &'a str {
+        self.localization.get(key, language)
     }
 }
 

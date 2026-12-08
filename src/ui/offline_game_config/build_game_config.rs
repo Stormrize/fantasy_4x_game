@@ -6,22 +6,23 @@ use smol_str::SmolStr;
 
 use super::components::PendingGameSetup;
 use crate::app_state::AppState;
-use crate::io::startup_loading::ui_assets_loader_plugin::RacesUiRegistry;
 use crate::world::components::{GameMode, Id, PlayerRace, PlayerType};
-use crate::world::game_configs::{ConfigType, GameModeConfig, LocalPlayerConfig, PlayerConfig};
+use crate::world::game_configs::{
+    ConfigType, GameModeConfig, LocalPlayerConfig, PlayerConfig, UiConfig,
+};
 use crate::world::turn_manager::TurnManager;
 
 pub fn start_local_game(
     commands: &mut Commands,
     chosen_race: PlayerRace,
-    races_ui_registry: &RacesUiRegistry,
+    races_ui_registry: &UiConfig,
     pending: &PendingGameSetup,
     next_state: &mut NextState<AppState>,
 ) {
     let seed = random_range(0..u32::MAX);
 
     let mut possible_races: Vec<PlayerRace> = races_ui_registry
-        .0
+        .races_data
         .keys()
         .filter(|race| race.0 != "Barbarian")
         .cloned()

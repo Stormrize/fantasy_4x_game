@@ -15,11 +15,11 @@ use super::components::PendingGameSetup;
 use crate::app_state::AppState;
 use crate::io::startup_loading::fonts_loader_plugin::Fonts;
 use crate::io::startup_loading::localization_loader_plugin::{Language, Localization};
-use crate::io::startup_loading::ui_assets_loader_plugin::RacesUiRegistry;
 use crate::ui::TranslationKey;
 use crate::ui::colors::{COLOR_ACCENT_GOLD, COLOR_TEXT_PRIMARY};
 use crate::world::components::PlayerRace;
-use crate::world::ui_and_graphic_resources::data::ui_race_data::UiRaceData;
+use crate::world::game_configs::UiConfig;
+use crate::world::game_resources::data::ui_race_data::UiRaceData;
 
 const START_GAME_KEY: &str = "setup_start_game";
 const CLOSE_KEY: &str = "setup_close";
@@ -156,7 +156,7 @@ fn spawn_start_button(
                   pending: Res<PendingGameSetup>,
                   popups: Query<Entity, With<RacePopupRoot>>,
                   mut next_state: ResMut<NextState<AppState>>,
-                  races_ui_registry: Res<RacesUiRegistry>| {
+                  races_ui_registry: Res<UiConfig>| {
                 start_local_game(
                     &mut commands,
                     race.clone(),

@@ -1,7 +1,8 @@
 use crate::app_state::AppState;
-use crate::io::startup_loading::ui_assets_loader_plugin::RacesUiRegistry;
 use crate::world::components::{GameMode, Id, MapShape, MapSize, PlayerType};
-use crate::world::game_configs::{ConfigType, GameModeConfig, OnlinePlayerConfig, PlayerConfig};
+use crate::world::game_configs::{
+    ConfigType, GameModeConfig, OnlinePlayerConfig, PlayerConfig, UiConfig,
+};
 use crate::world::turn_manager::TurnManager;
 use bevy::app::App;
 use bevy::prelude::{Commands, NextState, OnEnter, Plugin, Res, ResMut};
@@ -16,13 +17,13 @@ impl Plugin for OnlineGameConfig {
 
 pub fn build_online_config(
     mut commands: Commands,
-    races_ui_registry: Res<RacesUiRegistry>,
+    races_ui_registry: Res<UiConfig>,
     mut next_state: ResMut<NextState<AppState>>,
 ) {
     // todo change that player can choose what races are ok
 
     let races = races_ui_registry
-        .0
+        .races_data
         .keys()
         .enumerate()
         .map(|(index, race)| (Id(index as u16), race.clone()))

@@ -244,12 +244,12 @@ pub const BARBARIAN_CITY: BuildingData = BuildingData {
 pub const SPAWNING_BUILDING: BuildingData = BuildingData {
     building_type: BuildingType::SpawningBuilding,
     levels: Levels([
-        // можно спавнить Master Unitов
+        // можно спавнить Beginner Unitов
         level(0, 2, 100, 20, 0, 0, 0, 15, 5, 0, 1),
-        // можно спавнить Holy юнитов
+        // можно спавнить Master юнитов
         level(0, 1, 200, 80, 0, 0, 0, 30, 8, 0, 1),
-        // можно больше за раз спавнить
-        level(0, 2, 400, 200, 0, 0, 0, 55, 15, 0, 2),
+        // можно спавнить Holy ю
+        level(0, 2, 400, 200, 0, 0, 0, 55, 15, 0, 1),
     ]),
 };
 

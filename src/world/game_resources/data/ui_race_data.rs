@@ -19,8 +19,9 @@ pub struct UiRaceData {
     pub support_icons: Vec<Handle<Image>>,
     pub skill_icons: Vec<Handle<Image>>,
 
-    //gather icon
+    // gather icon
     pub helper_gather: Handle<Image>,
+
     // build icons
     pub house: Handle<Image>,
     pub medium_building: Handle<Image>,
@@ -28,6 +29,11 @@ pub struct UiRaceData {
     pub spawning_building: Handle<Image>,
     pub research_center: Handle<Image>,
     pub unique_building: Handle<Image>,
+    // unit icons
+    pub dd_icon: Handle<Image>,
+    pub support_icon: Handle<Image>,
+    pub skill_icon: Handle<Image>,
+    pub helper_icon: Handle<Image>,
 }
 
 impl UiRaceData {
@@ -46,6 +52,16 @@ impl UiRaceData {
 
     pub fn helper_gather_image(&self) -> Handle<Image> {
         self.helper_gather.clone()
+    }
+
+    /// Icon of a unit archetype, used by the building spawn buttons.
+    pub fn unit_image(&self, unit_type: UnitType) -> Handle<Image> {
+        match unit_type {
+            UnitType::DamageDealer => self.dd_icon.clone(),
+            UnitType::Support => self.support_icon.clone(),
+            UnitType::Skill => self.skill_icon.clone(),
+            UnitType::Helper => self.helper_icon.clone(),
+        }
     }
 
     /// Icon for a building the selected builder can construct.

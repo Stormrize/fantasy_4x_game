@@ -18,12 +18,12 @@ use crate::io::startup_loading::fonts_loader_plugin::Fonts;
 use crate::io::startup_loading::localization_loader_plugin::{Language, Localization};
 use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
 use crate::ui::TranslationKey;
-use crate::ui::UiContext;
 use crate::ui::colors::{COLOR_ACCENT_GOLD, COLOR_TEXT_PRIMARY};
 use crate::ui::offline_game_config::PendingGameSetup;
 use crate::ui::offline_game_config::colors::{
     COLOR_DROPDOWN_BG, COLOR_DROPDOWN_HOVER, COLOR_DROPDOWN_OPTION_BG,
 };
+use crate::world::game_configs::UiConfig;
 #[derive(Component)]
 struct DropdownState {
     is_open: bool,
@@ -212,7 +212,7 @@ fn spawn_option<T>(
                   mut states: Query<&mut DropdownState>,
                   mut nodes: Query<&mut Node>,
                   mut pending: ResMut<PendingGameSetup>,
-                  ui: UiContext,
+                  ui: Res<UiConfig>,
                   settings: Res<Persistent<SettingsConfig>>| {
                 event.propagate(false);
                 let language = settings.language;

@@ -12,10 +12,10 @@ use bevy_persistent::Persistent;
 use super::colors::COLOR_ICON_BORDER_HOVER;
 use super::popup::{RacePopupRoot, open_race_popup};
 use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
-use crate::ui::UiContext;
+use crate::world::game_configs::UiConfig;
 use crate::ui::colors::COLOR_ACCENT_GOLD;
 use crate::world::components::PlayerRace;
-use crate::world::ui_and_graphic_resources::data::ui_race_data::UiRaceData;
+use crate::world::game_resources::data::ui_race_data::UiRaceData;
 
 pub fn spawn_race_panel(
     commands: &mut Commands,
@@ -63,7 +63,7 @@ fn spawn_race_icon(
         .observe(
             move |_trigger: On<PointerClick>,
                   mut commands: Commands,
-                  ui: UiContext,
+                  ui: Res<UiConfig>,
                   settings: Res<Persistent<SettingsConfig>>,
                   existing_popups: Query<Entity, With<RacePopupRoot>>| {
                 // на экране одновременно только один попап — закрываем старый

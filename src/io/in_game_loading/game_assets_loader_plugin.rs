@@ -8,10 +8,9 @@ use bevy::prelude::{
 use bevy_common_assets::ron::RonAssetPlugin;
 use serde::Deserialize;
 
-use crate::io::startup_loading::ui_assets_loader_plugin::RacesUiRegistry;
 use crate::utils_debug::loading_utils::{all_data_loaded, load_raw_game_assets};
-use crate::world::game_configs::ConfigType;
-use crate::world::ui_and_graphic_resources::data::visual_race_data::RaceAssets;
+use crate::world::game_configs::{ConfigType, UiConfig};
+use crate::world::game_resources::data::visual_race_data::RaceAssets;
 use crate::world::{components::PlayerRace, game_configs::GameModeConfig};
 
 // raw race assets
@@ -56,7 +55,7 @@ pub struct RacesAssetsRegistry(pub HashMap<PlayerRace, RaceAssets>);
 fn start_loading_game_assets(
     mut commands: Commands,
     config: Res<ConfigType>,
-    races_ui_registry: Res<RacesUiRegistry>,
+    races_ui_registry: Res<UiConfig>,
     asset_server: Res<AssetServer>,
 ) {
     let mut vec;

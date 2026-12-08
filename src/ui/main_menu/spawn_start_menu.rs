@@ -14,8 +14,9 @@ use bevy_persistent::Persistent;
 
 use crate::app_state::AppState;
 use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
+use crate::ui::TranslationKey;
 use crate::ui::colors::{COLOR_ACCENT_GOLD, COLOR_DANGER_BG, COLOR_PANEL_BG};
-use crate::ui::{TranslationKey, UiContext};
+use crate::world::game_configs::UiConfig;
 
 #[derive(Component)]
 pub(super) enum MainMenuButtons {
@@ -46,7 +47,7 @@ impl MainMenuButtons {
 
 pub(super) fn spawn_main_menu(
     mut commands: Commands,
-    ui: UiContext,
+    ui: Res<UiConfig>,
     settings: Res<Persistent<SettingsConfig>>,
 ) {
     let font = ui.font(settings.language);

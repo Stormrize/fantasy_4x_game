@@ -6,7 +6,7 @@ use bevy_common_assets::ron::RonAssetPlugin;
 use serde::{Deserialize, Serialize};
 
 // localization
-#[derive(Resource, Debug, Clone)]
+#[derive(Resource, Debug, Clone, Default)]
 pub struct Localization {
     pub languages: HashMap<Language, HashMap<String, String>>,
 }

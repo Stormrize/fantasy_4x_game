@@ -1,14 +1,14 @@
 use crate::io::in_game_loading::buildings_data_loader_plugin::BuildingsData;
 use crate::io::in_game_loading::game_assets_loader_plugin::RawRaceAssets;
 use crate::io::in_game_loading::units_data_loader_plugin::UnitsData;
-use crate::io::startup_loading::ui_assets_loader_plugin::RacesUiRegistry;
 use crate::world::components::{Id, PlayerRace};
+use crate::world::game_configs::UiConfig;
 use bevy::asset::{AssetServer, Handle, LoadState};
 use bevy::platform::collections::HashMap;
 
 pub fn load_raw_game_assets(
     races: &Vec<(Id, PlayerRace)>,
-    races_ui_registry: &RacesUiRegistry,
+    races_ui_registry: &UiConfig,
     asset_server: &AssetServer,
     vec: &mut Vec<(PlayerRace, Handle<RawRaceAssets>)>,
 ) {
@@ -27,7 +27,7 @@ pub fn load_raw_game_assets(
 
 pub fn load_buildings_data(
     races: &Vec<(Id, PlayerRace)>,
-    races_ui_registry: &RacesUiRegistry,
+    races_ui_registry: &UiConfig,
     asset_server: &AssetServer,
     vec: &mut Vec<(PlayerRace, Handle<BuildingsData>)>,
 ) {
@@ -45,7 +45,7 @@ pub fn load_buildings_data(
 
 pub fn load_units_data(
     races: &[(Id, PlayerRace)],
-    races_ui_registry: &RacesUiRegistry,
+    races_ui_registry: &UiConfig,
     asset_server: &AssetServer,
     vec: &mut Vec<(PlayerRace, Handle<UnitsData>)>,
 ) {

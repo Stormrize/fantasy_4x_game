@@ -6,6 +6,7 @@ use super::tabs::SettingsTab;
 use crate::io::startup_loading::localization_loader_plugin::{Language, Localization};
 use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
 use crate::ui::TranslationKey;
+use crate::world::game_configs::UiConfig;
 
 /// Вкладки, изменённые с последнего "Применить", но ещё не разосланные.
 #[derive(Resource, Default)]
@@ -17,14 +18,14 @@ pub struct SettingsApplied(pub HashSet<SettingsTab>);
 
 pub fn on_settings_applied(
     trigger: On<SettingsApplied>,
-    localization: Res<Localization>,
+    ui: Res<UiConfig>,
     settings: Res<Persistent<SettingsConfig>>,
     mut texts: Query<(&TranslationKey, &mut Text)>,
 ) {
     for kind in &trigger.0 {
         match kind {
             SettingsTab::Localization => {
-                change_language(&localization, settings.language, &mut texts)
+                change_language(&ui.localization, settings.language, &mut texts)
             }
             SettingsTab::Sound => apply_audio_settings(&settings),
             SettingsTab::Graphics => apply_graphics_settings(&settings),

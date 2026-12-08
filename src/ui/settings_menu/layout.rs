@@ -15,7 +15,7 @@ use super::widgets;
 use crate::app_state::AppState;
 use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
-use crate::ui::UiContext;
+use crate::world::game_configs::UiConfig;
 use crate::ui::colors::{COLOR_PANEL_BG, COLOR_SIDEBAR_BG, COLOR_TAB_ACTIVE_BG, COLOR_TAB_BG};
 
 fn tab_content_node(display: Display) -> Node {
@@ -36,7 +36,7 @@ struct TabEntry {
 
 pub fn spawn_settings_menu(
     mut commands: Commands,
-    ui: UiContext,
+    ui: Res<UiConfig>,
     settings: ResMut<Persistent<SettingsConfig>>,
 ) {
     let language = settings.language;
@@ -164,7 +164,7 @@ pub fn spawn_settings_menu(
     spawn_footer(&mut commands, sidebar, &ui, language);
 }
 
-fn spawn_footer(commands: &mut Commands, sidebar: Entity, ui: &UiContext, language: Language) {
+fn spawn_footer(commands: &mut Commands, sidebar: Entity, ui: &UiConfig, language: Language) {
     let footer = commands
         .spawn((
             Node {

@@ -8,7 +8,7 @@ use bevy::prelude::{
 use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::utils_debug::loading_utils::all_values_loaded;
 
-#[derive(Resource, Default)]
+#[derive(Resource, Default, Clone, Debug)]
 pub struct Fonts(HashMap<Language, Handle<Font>>);
 
 impl Fonts {

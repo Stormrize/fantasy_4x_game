@@ -1,5 +1,5 @@
 use crate::world::components::PlayerRace;
-use crate::world::ui_and_graphic_resources::data::ui_race_data::UiRaceData;
+use crate::world::game_resources::data::ui_race_data::UiRaceData;
 use bevy::asset::LoadState;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::platform::collections::HashMap;
@@ -53,23 +53,24 @@ pub struct RawRaceData {
     pub spawning_building: String,
     pub research_center: String,
     pub unique_building: String,
+    // unit icons
+    pub dd_icon: String,
+    pub support_icon: String,
+    pub skill_icon: String,
+    pub helper_icon: String,
 }
 
-// registry
+/// Loading registry for per-race UI data. It is folded into [`UiConfig`] once
+/// all startup assets are ready (see `ui::fist_loading_screen`).
+///
+/// [`UiConfig`]: crate::world::game_configs::UiConfig
 #[derive(Resource, Default, Debug)]
-pub struct RacesUiRegistry(pub HashMap<PlayerRace, UiRaceData>);
-
-impl RacesUiRegistry {
-    pub fn ui_race_data_of(&self, player: &PlayerRace) -> &UiRaceData {
-        &self.0[player]
-    }
+pub struct RacesUiData {
+    pub races_data: HashMap<PlayerRace, UiRaceData>,
 }
 
 // loading systems
-fn start_loading_races(
-    asset_server: Res<AssetServer>,
-    mut races_ui_registry: ResMut<RacesUiRegistry>,
-) {
+fn start_loading_races(asset_server: Res<AssetServer>, mut races_ui_registry: ResMut<RacesUiData>) {
     for content in RACE_MANIFEST_CONTENTS {
         let data = ron::from_str::<RawRaceData>(content).unwrap();
 
@@ -105,17 +106,22 @@ fn start_loading_races(
             spawning_building: asset_server.load(&data.spawning_building),
             research_center: asset_server.load(&data.research_center),
             unique_building: asset_server.load(&data.unique_building),
+
+            dd_icon: asset_server.load(&data.dd_icon),
+            support_icon: asset_server.load(&data.support_icon),
+            skill_icon: asset_server.load(&data.skill_icon),
+            helper_icon: asset_server.load(&data.helper_icon),
         };
 
         races_ui_registry
-            .0
+            .races_data
             .insert(PlayerRace::new(race_data.id.clone()), race_data);
     }
 }
 
-fn all_races_loaded(handles: &RacesUiRegistry, asset_server: &AssetServer) -> bool {
-    handles.0.values().all(
-        |handle| match asset_server.get_load_state(handle.ui_icon.id()) {
+fn all_races_loaded(handles: &RacesUiData, asset_server: &AssetServer) -> bool {
+    handles.races_data.values().all(|handle| {
+        match asset_server.get_load_state(handle.ui_icon.id()) {
             Some(LoadState::Loaded) => true,
 
             Some(LoadState::Failed(err)) => {
@@ -136,13 +142,13 @@ fn all_races_loaded(handles: &RacesUiRegistry, asset_server: &AssetServer) -> bo
                 eprintln!("Asset {:?} has no load state", handle.ui_icon.id());
                 false
             }
-        },
-    )
+        }
+    })
 }
 
 fn race_loading_ready(
     mut next_state: ResMut<NextState<RaceLoadingState>>,
-    races_ui_registry: Res<RacesUiRegistry>,
+    races_ui_registry: Res<RacesUiData>,
     asset_server: Res<AssetServer>,
 ) {
     if all_races_loaded(&races_ui_registry, &asset_server) {
@@ -166,7 +172,7 @@ pub struct RaceManifestsLoader;
 impl Plugin for RaceManifestsLoader {
     fn build(&self, app: &mut App) {
         app.init_state::<RaceLoadingState>()
-            .init_resource::<RacesUiRegistry>()
+            .init_resource::<RacesUiData>()
             .add_systems(OnEnter(RaceLoadingState::Ready), start_loading_races)
             .add_systems(
                 Update,

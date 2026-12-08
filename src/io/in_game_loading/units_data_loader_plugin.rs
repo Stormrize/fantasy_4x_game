@@ -8,10 +8,9 @@ use bevy::prelude::{
 use bevy_common_assets::ron::RonAssetPlugin;
 use serde::Deserialize;
 
-use crate::io::startup_loading::ui_assets_loader_plugin::RacesUiRegistry;
 use crate::utils_debug::loading_utils::{all_data_loaded, load_units_data};
 use crate::world::components::PlayerRace;
-use crate::world::game_configs::{ConfigType, GameModeConfig};
+use crate::world::game_configs::{ConfigType, GameModeConfig, UiConfig};
 use crate::world::game_resources::data::unit::CombatUnitData;
 
 #[derive(Resource, Debug, Default)]
@@ -25,7 +24,7 @@ pub struct UnitsData(pub [CombatUnitData; 3]);
 fn start_loading_units_data(
     mut commands: Commands,
     config: Res<ConfigType>,
-    races_ui_registry: Res<RacesUiRegistry>,
+    races_ui_registry: Res<UiConfig>,
     asset_server: Res<AssetServer>,
 ) {
     let mut vec;

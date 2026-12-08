@@ -1,7 +1,6 @@
-use crate::io::startup_loading::ui_assets_loader_plugin::RacesUiRegistry;
 use crate::utils_debug::loading_utils::{all_data_loaded, load_buildings_data};
 use crate::world::components::PlayerRace;
-use crate::world::game_configs::{ConfigType, GameModeConfig};
+use crate::world::game_configs::{ConfigType, GameModeConfig, UiConfig};
 use crate::world::game_resources::data::building::BuildingData;
 use bevy::app::{App, Plugin, Update};
 use bevy::asset::{Asset, AssetServer, Assets, Handle};
@@ -24,7 +23,7 @@ pub struct BuildingsData(pub Vec<BuildingData>);
 fn start_loading_buildings_data(
     mut commands: Commands,
     config: Res<ConfigType>,
-    races_ui_registry: Res<RacesUiRegistry>,
+    races_ui_registry: Res<UiConfig>,
     asset_server: Res<AssetServer>,
 ) {
     let mut vec;
