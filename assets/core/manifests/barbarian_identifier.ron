@@ -1,0 +1,43 @@
+(
+    id: "Barbarian",
+    description: "",
+    ui_icon_path: "core/races/barbarian/assets/barbarian.png",
+    visual_path: "core/races/barbarian/visual.ron",
+    unit_data: "core/races/barbarian/units_data.ron",
+    building_data: "core/races/barbarian/building_data.ron",
+
+    // skill icons
+    damage_dealer_icons: [
+        "core/races/barbarian/assets/skill_icons/shield_slam.png",
+        "core/races/barbarian/assets/skill_icons/raise_skeleton.png",
+        "core/races/barbarian/assets/skill_icons/bone_armor.png",
+        "core/races/barbarian/assets/skill_icons/death_coil.png",
+    ],
+    support_icons: [
+        "core/races/barbarian/assets/skill_icons/hamstring_cleave.png",
+        "core/races/barbarian/assets/skill_icons/void_blink.png",
+        "core/races/barbarian/assets/skill_icons/whirlwind_slash.png",
+        "core/races/barbarian/assets/skill_icons/curse_nova.png",
+    ],
+    skill_icons: [
+        "core/races/barbarian/assets/skill_icons/hellfire_orb.png",
+        "core/races/barbarian/assets/skill_icons/soul_drain.png",
+        "core/races/barbarian/assets/skill_icons/doom_brand.png",
+        "core/races/barbarian/assets/skill_icons/blood_sacrifice.png",
+    ],
+
+    // building icons
+    helper_gather: "core/races/barbarian/assets/building_icons/gather.png",
+    house: "core/races/barbarian/assets/building_icons/house.png",
+    medium_building: "core/races/barbarian/assets/building_icons/medium_building.png",
+    large_building: "core/races/barbarian/assets/building_icons/large_building.png",
+    spawning_building: "core/races/barbarian/assets/building_icons/spawning_building.png",
+    research_center: "core/races/barbarian/assets/building_icons/research_center.png",
+    unique_building: "core/races/barbarian/assets/building_icons/unique_building.png",
+
+    // unit icons
+    dd_icon: "core/races/barbarian/assets/unit_icons/dd.png",
+    support_icon: "core/races/barbarian/assets/unit_icons/support.png",
+    skill_icon: "core/races/barbarian/assets/unit_icons/skill.png",
+    helper_icon: "core/races/barbarian/assets/unit_icons/helper.png",
+)

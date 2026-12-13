@@ -23,7 +23,7 @@
 
     //units
     damage_dealer: "core/races/fire_mages/assets/units/dd.glb#Scene0",
-    support: "core/races/fire_mages/assets/units/dd.glb#Scene0",
-    skill: "core/races/fire_mages/assets/units/dd.glb#Scene0",
-    helper: "SwordsMen_Unit_Red.glb#Scene0",
+    support: "core/races/fire_mages/assets/units/support.glb#Scene0",
+    skill: "core/races/fire_mages/assets/units/skill.glb#Scene0",
+    helper: "core/races/fire_mages/assets/units/helper.glb#Scene0",
 )

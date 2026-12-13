@@ -1,0 +1,29 @@
+(
+    //biome
+    water: "0.14, 0.42, 0.72",
+    small_biome: "1.0, 1.0, 1.0",
+    medium_biome: "0.88, 0.88, 0.88",
+    large_biome: "0.75, 0.75, 0.75",
+
+    //resource
+    small_resource: "0.75, 0.75, 0.75",
+    medium_resource: "0.88, 0.88, 0.88",
+    large_resource: "1.0, 1.0, 1.0",
+
+    //building
+    capital: "core/races/barbarian/assets/buildings/magic_castle.glb#Scene0",
+    captured_city: "core/races/barbarian/assets/buildings/magic_castle.glb#Scene0",
+    barbarian_city: "core/races/barbarian/assets/buildings/magic_castle.glb#Scene0",
+    medium_building: "core/races/barbarian/assets/buildings/magic_castle.glb#Scene0",
+    large_building: "core/races/barbarian/assets/buildings/magic_castle.glb#Scene0",
+    spawning_building: "core/races/barbarian/assets/buildings/magic_castle.glb#Scene0",
+    house: "core/races/barbarian/assets/buildings/magic_castle.glb#Scene0",
+    research_center: "core/races/barbarian/assets/buildings/magic_castle.glb#Scene0",
+    unique_race_building: "core/races/barbarian/assets/buildings/magic_castle.glb#Scene0",
+
+    //units
+    damage_dealer: "core/races/barbarian/assets/units/dd.glb#Scene0",
+    support: "core/races/barbarian/assets/units/support.glb#Scene0",
+    skill: "core/races/barbarian/assets/units/skill.glb#Scene0",
+    helper: "core/races/barbarian/assets/units/helper.glb#Scene0",
+)

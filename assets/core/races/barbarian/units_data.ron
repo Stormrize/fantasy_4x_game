@@ -1,0 +1,43 @@
+UnitsData(
+    (
+        CombatUnitData(
+            unit_type: DamageDealer,
+            level_economy: LevelCost([
+                Cost(new_level_cost: 50, maintenance: 5),
+                Cost(new_level_cost: 90, maintenance: 12),
+                Cost(new_level_cost: 160, maintenance: 26),
+            ]),
+            current_hp: CurrentHp(120),
+            basic_stats: CombatBasicStats(health: 120, defense: 25, attack: 30, range: 1),
+            movement_points: MovementPoints(3),
+            field_of_view: FieldOfView(2),
+            unique_level_abilities: LevelAbilities([])
+        ),
+        CombatUnitData(
+            unit_type: Support,
+            level_economy: LevelCost([
+                Cost(new_level_cost: 45, maintenance: 3),
+                Cost(new_level_cost: 70, maintenance: 8),
+                Cost(new_level_cost: 140, maintenance: 20),
+            ]),
+            current_hp: CurrentHp(160),
+            basic_stats: CombatBasicStats(health: 160, defense: 60, attack: 20, range: 1),
+            movement_points: MovementPoints(3),
+            field_of_view: FieldOfView(2),
+            unique_level_abilities: LevelAbilities([])
+        ),
+        CombatUnitData(
+            unit_type: Skill,
+            level_economy: LevelCost([
+                Cost(new_level_cost: 50, maintenance: 5),
+                Cost(new_level_cost: 80, maintenance: 12),
+                Cost(new_level_cost: 150, maintenance: 24),
+            ]),
+            current_hp: CurrentHp(90),
+            basic_stats: CombatBasicStats(health: 90, defense: 20, attack: 35, range: 2),
+            movement_points: MovementPoints(3),
+            field_of_view: FieldOfView(2),
+            unique_level_abilities: LevelAbilities([])
+        ),
+    )
+)
