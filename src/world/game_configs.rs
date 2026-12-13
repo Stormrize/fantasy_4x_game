@@ -61,6 +61,8 @@ pub struct Players(pub Vec<PlayerData>);
 
 #[derive(Resource, Debug)]
 pub struct CameraConfig {
+    pub terrain_size: usize,
+    pub tile_size: f32,
     pub min_orthographic_scale: f32,
     pub max_orthographic_scale: f32,
     pub camera_viewport_height: f32,
@@ -75,6 +77,8 @@ pub struct CameraConfig {
 impl CameraConfig {
     pub fn new(settings: &SettingsConfig, game_config: &PlayerConfig) -> Self {
         Self {
+            terrain_size: game_config.map_size as usize,
+            tile_size: settings.tile_size,
             min_orthographic_scale: settings.tile_size,
             max_orthographic_scale: game_config.map_size as u8 as f32 * 1.5,
             camera_viewport_height: settings.tile_size * 2.0,
