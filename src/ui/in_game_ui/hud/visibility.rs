@@ -2,19 +2,20 @@
 
 use bevy::prelude::*;
 
-use crate::ui::in_game_ui::state::{HudPart, HudUiState};
-use crate::world::turn_manager::{CombatPhase, TurnManager};
+use crate::world::turn_manager::TurnManager;
+use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::{HudPart, HudUiState};
 
 pub(crate) fn sync_hud_visibility(
     turn_manager: Res<TurnManager>,
     hud: Res<HudUiState>,
     mut parts: Query<(&HudPart, &mut Node)>,
 ) {
-    let in_combat = !matches!(turn_manager.combat_phase, CombatPhase::Idle);
+    let in_combat = turn_manager.phase.is_combat();
 
     for (part, mut node) in &mut parts {
         let visible = match part {
-            HudPart::EndTurn => !in_combat,
+            // The same button ends the turn and simulates a combat round.
+            HudPart::EndTurn => true,
             HudPart::CombatBar => in_combat,
             HudPart::CombatHelp => in_combat && hud.combat_help_open,
             HudPart::Burger => hud.burger_open,

@@ -6,13 +6,12 @@ use bevy::prelude::*;
 use bevy_persistent::Persistent;
 
 use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
-use crate::io::startup_loading::ui_assets_loader_plugin::RacesUiRegistry;
-use crate::ui::UiContext;
-use crate::ui::in_game_ui::state::{HudUiState, RelationsBody};
+use crate::ui::in_game_ui::state::RelationsBody;
 use crate::world::components::Id;
-use crate::world::game_configs::{GameLogicConfig, Players};
+use crate::world::game_configs::{GameLogicConfig, Players, UiConfig};
 use crate::world::game_resources::building_map::BuildingMap;
 use crate::world::game_resources::unit_map::UnitsMap;
+use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudUiState;
 
 use super::card::{PlayerCard, spawn_player_card};
 use super::census::Census;
@@ -20,11 +19,10 @@ use super::census::Census;
 /// Everything the overlay reads, grouped to keep the system signature short.
 #[derive(SystemParam)]
 pub(crate) struct RelationsResources<'w> {
-    pub ui: UiContext<'w>,
+    pub ui: Res<'w, UiConfig>,
     pub settings: Res<'w, Persistent<SettingsConfig>>,
     pub players: Res<'w, Players>,
     pub config: Res<'w, GameLogicConfig>,
-    pub races: Res<'w, RacesUiRegistry>,
     pub units_map: Res<'w, UnitsMap>,
     pub buildings_map: Res<'w, BuildingMap>,
 }
@@ -72,13 +70,6 @@ pub(crate) fn rebuild_relations(
             units: census.units_of(player.id),
             buildings: census.buildings_of(player.id),
         };
-        spawn_player_card(
-            &mut commands,
-            body,
-            &resources.ui,
-            language,
-            &resources.races,
-            &card,
-        );
+        spawn_player_card(&mut commands, body, &resources.ui, language, &card);
     }
 }

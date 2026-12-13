@@ -100,6 +100,12 @@ pub struct BuildingLevelStats {
 }
 
 impl BuildingLevelStats {
+    pub fn health(&self) -> u16 {
+        self.combat_stats.health
+    }
+    pub fn defense(&self) -> u16 {
+        self.combat_stats.defense
+    }
     pub fn upgrade_cost(&self) -> Gold {
         self.economy.new_level_cost
     }

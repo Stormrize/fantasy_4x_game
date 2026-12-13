@@ -45,8 +45,8 @@ use crate::world::game_resources::resource_map::ResourceMap;
 use crate::world::game_resources::terrain_map::TerrainMap;
 use crate::world::game_resources::unit_map::UnitsMap;
 use crate::world::turn_manager::TurnManager;
+use crate::world::ui_and_graphic_resources::in_game_ui::glossary_state::GlossaryState;
 use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudUiState;
-use crate::world::ui_and_graphic_resources::in_game_ui::sidebar::{SidebarSelection, SidebarView};
 use bevy::ecs::query::With;
 use bevy::ecs::system::SystemParam;
 use bevy::math::IVec2;
@@ -72,9 +72,8 @@ pub struct ActionCtx<'w, 's> {
     pub resource_map: ResMut<'w, ResourceMap>,
     pub fog_map: ResMut<'w, FogMap>,
     //ui
+    pub glossary: ResMut<'w, GlossaryState>,
     pub hud_ui_state: ResMut<'w, HudUiState>,
-    pub sidebar_selection: ResMut<'w, SidebarSelection>,
-    pub sidebar_view: ResMut<'w, SidebarView>,
     // queries
     pub all_units: Query<'w, 's, &'static Id, With<UnitType>>,
     pub helpers: Query<

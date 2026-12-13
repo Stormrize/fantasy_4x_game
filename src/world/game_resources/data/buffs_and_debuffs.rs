@@ -1,3 +1,6 @@
+use std::hash::{Hash, Hasher};
+use std::mem::discriminant;
+
 use bevy::prelude::Component;
 use serde::Deserialize;
 
@@ -192,5 +195,66 @@ impl Debuff {
             | Debuff::RangeDebuff { duration, .. } => *duration,
             Debuff::IgnoreDefense => 0,
         }
+    }
+}
+
+/// A buff variant used as a codex entry.
+///
+/// The codex documents effect kinds, not the concrete values a skill applies.
+/// Equality and hashing therefore compare the variant with
+/// [`std::mem::discriminant`]; adding a new [`Buff`] variant needs no changes
+/// here.
+#[derive(Clone, Debug)]
+pub struct BuffId(Buff);
+
+impl BuffId {
+    pub fn new(buff: &Buff) -> Self {
+        Self(buff.clone())
+    }
+
+    pub fn buff(&self) -> &Buff {
+        &self.0
+    }
+}
+
+impl PartialEq for BuffId {
+    fn eq(&self, other: &Self) -> bool {
+        discriminant(&self.0) == discriminant(&other.0)
+    }
+}
+
+impl Eq for BuffId {}
+
+impl Hash for BuffId {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        discriminant(&self.0).hash(state);
+    }
+}
+
+/// A debuff variant used as a codex entry. See [`BuffId`].
+#[derive(Clone, Debug)]
+pub struct DebuffId(Debuff);
+
+impl DebuffId {
+    pub fn new(debuff: &Debuff) -> Self {
+        Self(debuff.clone())
+    }
+
+    pub fn debuff(&self) -> &Debuff {
+        &self.0
+    }
+}
+
+impl PartialEq for DebuffId {
+    fn eq(&self, other: &Self) -> bool {
+        discriminant(&self.0) == discriminant(&other.0)
+    }
+}
+
+impl Eq for DebuffId {}
+
+impl Hash for DebuffId {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        discriminant(&self.0).hash(state);
     }
 }

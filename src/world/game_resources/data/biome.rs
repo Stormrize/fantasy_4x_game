@@ -29,6 +29,15 @@ impl Biome {
 }
 
 impl BiomeType {
+    /// Terrain entries shown to the player: the three biome sizes plus `None`
+    /// for void.
+    pub const TERRAIN_ENTRIES: [Option<BiomeType>; 4] = [
+        Some(BiomeType::SmallBiome),
+        Some(BiomeType::MediumBiome),
+        Some(BiomeType::LargeBiome),
+        None,
+    ];
+
     pub fn index(&self) -> usize {
         use BiomeType::*;
         match self {
@@ -36,6 +45,14 @@ impl BiomeType {
             MediumBiome => 2,
             LargeBiome => 3,
             Ground => unreachable!(),
+        }
+    }
+
+    /// Terrain entry a world biome is shown as. `Ground` is void (`None`).
+    pub fn terrain_entry(self) -> Option<BiomeType> {
+        match self {
+            BiomeType::Ground => None,
+            biome => Some(biome),
         }
     }
 }

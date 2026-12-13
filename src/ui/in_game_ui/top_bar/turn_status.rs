@@ -6,18 +6,18 @@ use bevy_persistent::Persistent;
 
 use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
-use crate::ui::UiContext;
 use crate::ui::in_game_ui::state::TurnStatusText;
 use crate::ui::in_game_ui::theme;
+use crate::world::game_configs::UiConfig;
 use crate::world::game_configs::{GameLogicConfig, Players};
-use crate::world::turn_manager::{CombatPhase, TurnManager};
+use crate::world::turn_manager::TurnManager;
 
 // Spawning
 
 pub(super) fn spawn_turn_chip(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
 ) {
     let chip = commands
@@ -47,7 +47,7 @@ pub(super) fn spawn_turn_chip(
 // Live update
 
 pub(crate) fn update_turn_status(
-    ui: UiContext,
+    ui: Res<UiConfig>,
     settings: Res<Persistent<SettingsConfig>>,
     game_logic_config: Res<GameLogicConfig>,
     players: Res<Players>,
@@ -58,21 +58,19 @@ pub(crate) fn update_turn_status(
     let local_id = game_logic_config.player.id;
     let current = turn_manager.current_player;
 
-    let (message, color) = if !matches!(turn_manager.combat_phase, CombatPhase::Idle) {
+    let (message, color) = if turn_manager.phase.is_combat() {
         (
             theme::resolve(&ui, language, "turn_combat").to_uppercase(),
             theme::ENEMY,
         )
-    } else if current.id == local_id {
+    } else if current.is_some_and(|player| player.id == local_id) {
         (
             theme::resolve(&ui, language, "turn_your").to_uppercase(),
             theme::GOLD_TEXT,
         )
     } else {
-        let race = players
-            .0
-            .iter()
-            .find(|player| player.id == current.id)
+        let race = current
+            .and_then(|current| players.0.iter().find(|player| player.id == current.id))
             .map(|player| theme::race_display_name(&player.player_race.0))
             .unwrap_or_else(|| theme::resolve(&ui, language, "enemy"));
         (

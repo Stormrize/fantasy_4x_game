@@ -8,22 +8,22 @@ use crate::game::game_logic_plugin::components::{
     AlreadySelectedTile, JustSelectedTile, TileContent,
 };
 use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::ui::UiContext;
 use crate::ui::in_game_ui::state::ArmyNav;
 use crate::world::components::Id;
 use crate::world::game_configs::GameLogicConfig;
+use crate::world::game_configs::UiConfig;
 use crate::world::game_resources::building_map::BuildingMap;
 use crate::world::game_resources::data::unit::UnitLevel;
 use crate::world::game_resources::fog_map::FogMap;
 use crate::world::game_resources::resource_map::ResourceMap;
 use crate::world::game_resources::unit_map::UnitsMap;
 
-use super::buttons::{ButtonTone, spawn_square_button};
+use super::buttons::spawn_combat_button;
 
 pub(super) fn spawn_army_nav_buttons(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
 ) {
     for (label, nav) in [
@@ -39,12 +39,12 @@ pub(super) fn spawn_army_nav_buttons(
 fn spawn_nav_button(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
-    label: &str,
+    label: &'static str,
     nav: ArmyNav,
 ) {
-    let button = spawn_square_button(commands, parent, ui, language, label, ButtonTone::Normal);
+    let button = spawn_combat_button(commands, parent, ui, language, label);
 
     commands.entity(button).observe(
         move |mut click: On<PointerClick>,

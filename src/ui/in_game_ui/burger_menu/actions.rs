@@ -6,15 +6,15 @@ use bevy::prelude::*;
 
 use crate::app_state::AppState;
 use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::ui::UiContext;
-use crate::ui::in_game_ui::state::HudUiState;
 use crate::ui::in_game_ui::theme;
+use crate::world::game_configs::UiConfig;
+use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudUiState;
 
 /// Spawns all menu buttons, top to bottom.
 pub(super) fn spawn_menu_buttons(
     commands: &mut Commands,
     panel: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
 ) {
     spawn_resume_button(commands, panel, ui, language);
@@ -23,7 +23,7 @@ pub(super) fn spawn_menu_buttons(
     spawn_exit_button(commands, panel, ui, language);
 }
 
-fn spawn_resume_button(commands: &mut Commands, panel: Entity, ui: &UiContext, language: Language) {
+fn spawn_resume_button(commands: &mut Commands, panel: Entity, ui: &UiConfig, language: Language) {
     let button = menu_button(commands, panel, ui, language, "resume_game");
     commands
         .entity(button)
@@ -36,7 +36,7 @@ fn spawn_resume_button(commands: &mut Commands, panel: Entity, ui: &UiContext, l
 fn spawn_relations_button(
     commands: &mut Commands,
     panel: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
 ) {
     let button = menu_button(commands, panel, ui, language, "relations");
@@ -52,7 +52,7 @@ fn spawn_relations_button(
 fn spawn_main_menu_button(
     commands: &mut Commands,
     panel: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
 ) {
     let button = menu_button(commands, panel, ui, language, "exit_to_main_menu");
@@ -67,7 +67,7 @@ fn spawn_main_menu_button(
     );
 }
 
-fn spawn_exit_button(commands: &mut Commands, panel: Entity, ui: &UiContext, language: Language) {
+fn spawn_exit_button(commands: &mut Commands, panel: Entity, ui: &UiConfig, language: Language) {
     let button = menu_button(commands, panel, ui, language, "exit_game");
     commands.entity(button).observe(
         |mut click: On<PointerClick>, mut exit: MessageWriter<AppExit>| {
@@ -81,7 +81,7 @@ fn spawn_exit_button(commands: &mut Commands, panel: Entity, ui: &UiContext, lan
 fn menu_button(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     key: &'static str,
 ) -> Entity {

@@ -1,212 +1,371 @@
-//! Reusable UI pieces shared by several sections.
+//! Shared building blocks of the bottom detail pane.
 
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
 use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::ui::UiContext;
-use crate::ui::in_game_ui::state::{SidebarSection, SidebarView};
 use crate::ui::in_game_ui::theme;
+use crate::world::game_configs::UiConfig;
+use crate::world::ui_and_graphic_resources::in_game_ui::glossary_state::{
+    GlossaryNode, GlossaryState,
+};
 
-// Section header
+use super::icons::spawn_icon_slot;
+use super::palette;
 
-/// Clickable section header that folds/unfolds the tree section below it.
-pub(crate) fn spawn_collapsible_header(
+/// Width of the icon in a detail header.
+const HEADER_ICON: f32 = 54.0;
+
+/// Page header: large icon, title and a small category line.
+pub fn spawn_detail_header(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
-    key: &'static str,
-    open: bool,
-    section: SidebarSection,
-) {
+    title: impl Into<String>,
+    subtitle: impl Into<String>,
+    icon: Option<Handle<Image>>,
+    accent: Color,
+) -> Entity {
     let header = commands
         .spawn((
             Node {
                 width: Val::Percent(100.0),
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
-                column_gap: Val::Px(6.0),
-                padding: UiRect::axes(Val::Px(6.0), Val::Px(3.0)),
-                border_radius: BorderRadius::all(Val::Px(4.0)),
+                column_gap: Val::Px(12.0),
+                padding: UiRect::bottom(Val::Px(8.0)),
+                border: UiRect::bottom(Val::Px(1.0)),
                 ..default()
             },
-            BackgroundColor(theme::SLOT_BG),
-            Pickable::default(),
+            BorderColor::all(palette::BORDER_SOFT),
+            Pickable::IGNORE,
             ChildOf(parent),
         ))
         .id();
 
-    theme::spawn_label(
-        commands,
-        header,
-        ui,
-        language,
-        if open { "-" } else { "+" },
-        12.0,
-        theme::GOLD_TEXT,
-    );
-    theme::spawn_label(
-        commands,
-        header,
-        ui,
-        language,
-        theme::resolve(ui, language, key).to_uppercase(),
-        11.0,
-        theme::GOLD_TEXT,
-    );
+    spawn_icon_slot(commands, header, icon, accent, HEADER_ICON);
 
-    theme::add_hover(commands, header, theme::SLOT_BG, theme::SLOT_BG_HOVER);
-
-    commands.entity(header).observe(
-        move |mut click: On<PointerClick>, mut view: ResMut<SidebarView>| {
-            click.propagate(false);
-            view.toggle(section);
-        },
-    );
-}
-
-// Summary chip
-
-/// `Units 3` style chip: muted caption followed by the value.
-pub(crate) fn spawn_count_chip(
-    commands: &mut Commands,
-    parent: Entity,
-    ui: &UiContext,
-    language: Language,
-    key: &'static str,
-    value: usize,
-) {
-    let chip = commands.spawn((theme::row(4.0), ChildOf(parent))).id();
-    theme::spawn_translation(commands, chip, ui, language, key, 9.0, theme::MUTED);
-    theme::spawn_label(
-        commands,
-        chip,
-        ui,
-        language,
-        value.to_string(),
-        10.0,
-        theme::TEXT,
-    );
-}
-
-// List rows
-
-/// A list row (`dot | text column`) and the column that holds its labels.
-pub(crate) struct ListRow {
-    pub row: Entity,
-    pub text: Entity,
-}
-
-/// Spawns the shared skeleton of every list row. `clickable` rows get a hover
-/// highlight; purely informational rows do not.
-pub(crate) fn spawn_list_row(
-    commands: &mut Commands,
-    parent: Entity,
-    dot: Color,
-    selected: bool,
-    clickable: bool,
-) -> ListRow {
-    let row = commands
-        .spawn((theme::list_row(selected), ChildOf(parent)))
-        .id();
-
-    if clickable {
-        theme::add_hover(
-            commands,
-            row,
-            theme::list_row_bg(selected),
-            theme::SLOT_BG_HOVER,
-        );
-    }
-
-    theme::spawn_dot(commands, row, dot, 8.0);
-
-    let text = commands.spawn((theme::grow_column(1.0), ChildOf(row))).id();
-    ListRow { row, text }
-}
-
-pub(crate) fn spawn_row_title(
-    commands: &mut Commands,
-    text: Entity,
-    ui: &UiContext,
-    language: Language,
-    title: String,
-) {
-    theme::spawn_label(commands, text, ui, language, title, 12.0, theme::TEXT);
-}
-
-pub(crate) fn spawn_row_subtitle(
-    commands: &mut Commands,
-    text: Entity,
-    ui: &UiContext,
-    language: Language,
-    subtitle: String,
-) {
-    theme::spawn_label(commands, text, ui, language, subtitle, 9.0, theme::MUTED);
-}
-
-// Small "x" button
-
-pub(crate) struct XButton {
-    size: f32,
-    radius: f32,
-    font_size: f32,
-    bg: Color,
-    hover_bg: Color,
-}
-
-impl XButton {
-    /// Closes the whole sidebar (player card).
-    pub(crate) fn close() -> Self {
-        Self {
-            size: 22.0,
-            radius: 4.0,
-            font_size: 11.0,
-            bg: theme::BUTTON_BG,
-            hover_bg: theme::BUTTON_BG_HOVER,
-        }
-    }
-
-    /// Removes one queued order.
-    pub(crate) fn remove() -> Self {
-        Self {
-            size: 18.0,
-            radius: 3.0,
-            font_size: 10.0,
-            bg: theme::DANGER_BG,
-            hover_bg: theme::DANGER_BG_HOVER,
-        }
-    }
-}
-
-pub(crate) fn spawn_x_button(
-    commands: &mut Commands,
-    parent: Entity,
-    ui: &UiContext,
-    language: Language,
-    style: XButton,
-) -> Entity {
-    let button = commands
+    let text = commands
         .spawn((
             Node {
-                width: Val::Px(style.size),
-                height: Val::Px(style.size),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
-                border: UiRect::all(Val::Px(1.0)),
-                border_radius: BorderRadius::all(Val::Px(style.radius)),
+                flex_direction: FlexDirection::Column,
+                flex_grow: 1.0,
+                row_gap: Val::Px(3.0),
                 ..default()
             },
-            BackgroundColor(style.bg),
-            BorderColor::all(theme::BORDER_SOFT),
+            Pickable::IGNORE,
+            ChildOf(header),
+        ))
+        .id();
+
+    theme::spawn_label(commands, text, ui, language, title, 22.0, palette::GOLD);
+    theme::spawn_label(commands, text, ui, language, subtitle, 14.0, palette::MUTED);
+
+    header
+}
+
+/// Uppercase gold section title with a hairline underneath.
+pub fn spawn_section(
+    commands: &mut Commands,
+    parent: Entity,
+    ui: &UiConfig,
+    language: Language,
+    key: &'static str,
+) -> Entity {
+    spawn_section_text(
+        commands,
+        parent,
+        ui,
+        language,
+        ui.get(language, key).to_uppercase(),
+    )
+}
+
+/// [`spawn_section`] with an already-resolved title (e.g. `Level II`).
+pub fn spawn_section_text(
+    commands: &mut Commands,
+    parent: Entity,
+    ui: &UiConfig,
+    language: Language,
+    title: impl Into<String>,
+) -> Entity {
+    let section = commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(4.0),
+                margin: UiRect::top(Val::Px(4.0)),
+                ..default()
+            },
+            Pickable::IGNORE,
+            ChildOf(parent),
+        ))
+        .id();
+
+    theme::spawn_label(
+        commands,
+        section,
+        ui,
+        language,
+        title.into().to_uppercase(),
+        16.0,
+        palette::GOLD,
+    );
+    commands.spawn((
+        Node {
+            width: Val::Percent(100.0),
+            height: Val::Px(1.0),
+            ..default()
+        },
+        BackgroundColor(palette::DIVIDER),
+        Pickable::IGNORE,
+        ChildOf(section),
+    ));
+
+    section
+}
+
+/// `Label            value` row with a large font.
+pub fn spawn_stat(
+    commands: &mut Commands,
+    parent: Entity,
+    ui: &UiConfig,
+    language: Language,
+    key: &'static str,
+    value: impl Into<String>,
+    value_color: Color,
+) -> Entity {
+    let row = commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::SpaceBetween,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(10.0),
+                ..default()
+            },
+            Pickable::IGNORE,
+            ChildOf(parent),
+        ))
+        .id();
+
+    theme::spawn_translation(commands, row, ui, language, key, 16.0, palette::MUTED);
+    theme::spawn_label(commands, row, ui, language, value, 16.0, value_color);
+
+    row
+}
+
+/// Wrapped description resolved from a locale key.
+pub fn spawn_description(
+    commands: &mut Commands,
+    parent: Entity,
+    ui: &UiConfig,
+    language: Language,
+    key: &'static str,
+) -> Entity {
+    theme::spawn_wrapped_translation(commands, parent, ui, language, key, 15.0, palette::MUTED)
+}
+
+/// Full-width clickable navigation row with an icon, title and subtitle.
+pub fn spawn_nav_row(
+    commands: &mut Commands,
+    parent: Entity,
+    ui: &UiConfig,
+    language: Language,
+    icon: Option<Handle<Image>>,
+    accent: Color,
+    title: impl Into<String>,
+    subtitle: Option<String>,
+    target: GlossaryNode,
+) -> Entity {
+    let row = commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(10.0),
+                padding: UiRect::axes(Val::Px(8.0), Val::Px(6.0)),
+                border: UiRect::all(Val::Px(1.0)),
+                border_radius: BorderRadius::all(Val::Px(6.0)),
+                ..default()
+            },
+            BackgroundColor(palette::ROW_BG),
+            BorderColor::all(palette::BORDER_SOFT),
             Pickable::default(),
             ChildOf(parent),
         ))
         .id();
 
-    theme::spawn_label(commands, button, ui, language, "x", style.font_size, theme::TEXT);
-    theme::add_hover(commands, button, style.bg, style.hover_bg);
+    spawn_icon_slot(commands, row, icon, accent, 30.0);
 
-    button
+    let text = commands
+        .spawn((
+            Node {
+                flex_direction: FlexDirection::Column,
+                flex_grow: 1.0,
+                row_gap: Val::Px(2.0),
+                ..default()
+            },
+            Pickable::IGNORE,
+            ChildOf(row),
+        ))
+        .id();
+    theme::spawn_label(commands, text, ui, language, title, 17.0, palette::TEXT);
+    if let Some(subtitle) = subtitle {
+        theme::spawn_wrapped_text(commands, text, ui, language, subtitle, 14.0, palette::MUTED);
+    }
+
+    theme::spawn_label(commands, row, ui, language, ">", 18.0, palette::GOLD);
+
+    theme::add_hover(commands, row, palette::ROW_BG, palette::ROW_HOVER);
+    attach_reveal(commands, row, target);
+
+    row
+}
+
+/// Small clickable chip used for cross-links such as skills or effects.
+pub fn spawn_link_chip(
+    commands: &mut Commands,
+    parent: Entity,
+    ui: &UiConfig,
+    language: Language,
+    text: impl Into<String>,
+    accent: Color,
+    target: GlossaryNode,
+) -> Entity {
+    let chip = commands
+        .spawn((
+            Node {
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(7.0),
+                padding: UiRect::axes(Val::Px(9.0), Val::Px(5.0)),
+                border: UiRect::all(Val::Px(1.0)),
+                border_radius: BorderRadius::all(Val::Px(5.0)),
+                ..default()
+            },
+            BackgroundColor(palette::CHIP_BG),
+            BorderColor::all(palette::BORDER_SOFT),
+            Pickable::default(),
+            ChildOf(parent),
+        ))
+        .id();
+
+    commands.spawn((
+        Node {
+            width: Val::Px(8.0),
+            height: Val::Px(8.0),
+            border_radius: BorderRadius::MAX,
+            ..default()
+        },
+        BackgroundColor(accent),
+        Pickable::IGNORE,
+        ChildOf(chip),
+    ));
+    theme::spawn_label(commands, chip, ui, language, text, 15.0, palette::TEXT);
+    theme::spawn_label(commands, chip, ui, language, ">", 14.0, palette::GOLD);
+
+    theme::add_hover(commands, chip, palette::CHIP_BG, palette::CHIP_HOVER);
+    attach_reveal(commands, chip, target);
+
+    chip
+}
+
+/// One applied effect: a clickable card with the effect name and its numbers.
+pub fn spawn_effect_instance(
+    commands: &mut Commands,
+    parent: Entity,
+    ui: &UiConfig,
+    language: Language,
+    name: impl Into<String>,
+    values: Vec<(&'static str, u16)>,
+    accent: Color,
+    target: GlossaryNode,
+) -> Entity {
+    let card = commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(4.0),
+                padding: UiRect::axes(Val::Px(9.0), Val::Px(6.0)),
+                border: UiRect::all(Val::Px(1.0)),
+                border_radius: BorderRadius::all(Val::Px(6.0)),
+                ..default()
+            },
+            BackgroundColor(palette::CHIP_BG),
+            BorderColor::all(palette::BORDER_SOFT),
+            Pickable::default(),
+            ChildOf(parent),
+        ))
+        .id();
+
+    let title = commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::SpaceBetween,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(8.0),
+                ..default()
+            },
+            Pickable::IGNORE,
+            ChildOf(card),
+        ))
+        .id();
+    theme::spawn_label(commands, title, ui, language, name, 16.0, accent);
+    theme::spawn_label(commands, title, ui, language, ">", 14.0, palette::GOLD);
+
+    if !values.is_empty() {
+        let line = commands
+            .spawn((
+                Node {
+                    width: Val::Percent(100.0),
+                    flex_direction: FlexDirection::Row,
+                    flex_wrap: FlexWrap::Wrap,
+                    column_gap: Val::Px(10.0),
+                    row_gap: Val::Px(2.0),
+                    ..default()
+                },
+                Pickable::IGNORE,
+                ChildOf(card),
+            ))
+            .id();
+
+        for (key, value) in values {
+            let label = format!("{} {value}", ui.get(language, key));
+            theme::spawn_label(commands, line, ui, language, label, 14.0, palette::MUTED);
+        }
+    }
+
+    theme::add_hover(commands, card, palette::CHIP_BG, palette::CHIP_HOVER);
+    attach_reveal(commands, card, target);
+
+    card
+}
+
+/// Placeholder text for an empty list.
+pub fn spawn_muted_translation(
+    commands: &mut Commands,
+    parent: Entity,
+    ui: &UiConfig,
+    language: Language,
+    key: &'static str,
+) -> Entity {
+    theme::spawn_translation(commands, parent, ui, language, key, 15.0, palette::MUTED)
+}
+
+/// Attaches a click that selects `target` and reveals it in the tree.
+pub fn attach_reveal(commands: &mut Commands, entity: Entity, target: GlossaryNode) {
+    commands.entity(entity).observe(
+        move |mut click: On<PointerClick>, mut state: ResMut<GlossaryState>| {
+            click.propagate(false);
+            state.reveal(target.clone());
+        },
+    );
 }

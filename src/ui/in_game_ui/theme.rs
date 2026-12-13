@@ -9,8 +9,9 @@ use bevy::picking::Pickable;
 use bevy::prelude::*;
 
 use crate::io::startup_loading::localization_loader_plugin::Language;
+use crate::ui::TranslationKey;
 use crate::ui::colors::{COLOR_ACCENT_GOLD, COLOR_TEXT_MUTED, COLOR_TEXT_PRIMARY};
-use crate::ui::{TranslationKey, UiContext};
+use crate::world::game_configs::UiConfig;
 
 // ---------------------------------------------------------------------------
 // Palette
@@ -55,15 +56,26 @@ pub const ENEMY: Color = Color::srgb(0.878, 0.420, 0.353);
 /// Accent colour used for race-tinted dots and icons.
 pub fn race_color(race: &str) -> Color {
     match race {
-        "fire_mages" => Color::srgb(0.855, 0.420, 0.235),
-        "water_mages" => Color::srgb(0.310, 0.561, 0.835),
-        "stone_mages" => Color::srgb(0.525, 0.627, 0.310),
+        "fire_mages" | "FireMages" => Color::srgb(0.855, 0.420, 0.235),
+        "water_mages" | "WaterMages" => Color::srgb(0.310, 0.561, 0.835),
+        "stone_mages" | "StoneMages" => Color::srgb(0.525, 0.627, 0.310),
         _ => Color::srgb(0.600, 0.400, 0.400),
     }
 }
 
-/// `fire_mages` -> `Fire Mages`.
+/// `fire_mages` -> `Fire Mages`, `FireMages` -> `Fire Mages`.
 pub fn race_display_name(race: &str) -> String {
+    if !race.contains('_') {
+        let mut out = String::with_capacity(race.len() + 4);
+        for (index, ch) in race.chars().enumerate() {
+            if index > 0 && ch.is_uppercase() {
+                out.push(' ');
+            }
+            out.push(ch);
+        }
+        return out;
+    }
+
     race.split('_')
         .filter(|part| !part.is_empty())
         .map(|part| {
@@ -135,57 +147,16 @@ pub fn card(bg: Color) -> impl Bundle {
     )
 }
 
-/// Card header: the name on the left, a secondary value on the right.
-pub fn title_row() -> impl Bundle {
-    (
-        Node {
-            width: Val::Percent(100.0),
-            flex_direction: FlexDirection::Row,
-            justify_content: JustifyContent::SpaceBetween,
-            align_items: AlignItems::Center,
-            ..default()
-        },
-        Pickable::IGNORE,
-    )
-}
-
-/// Background of a [`list_row`], matching its selected state.
-pub fn list_row_bg(selected: bool) -> Color {
-    if selected { HIGHLIGHT_BG } else { SLOT_BG }
-}
-
-/// Full-width clickable row of a sidebar list. Callers attach their own click
-/// observer and hover colours.
-pub fn list_row(selected: bool) -> impl Bundle {
-    (
-        Node {
-            width: Val::Percent(100.0),
-            flex_direction: FlexDirection::Row,
-            align_items: AlignItems::Center,
-            column_gap: Val::Px(7.0),
-            padding: UiRect::axes(Val::Px(7.0), Val::Px(4.0)),
-            border: UiRect::all(Val::Px(1.0)),
-            border_radius: BorderRadius::all(Val::Px(5.0)),
-            ..default()
-        },
-        BackgroundColor(list_row_bg(selected)),
-        BorderColor::all(if selected { BORDER } else { BORDER_SOFT }),
-        Pickable::default(),
-    )
-}
-
-// Text
-
-/// Resolves `value` through [`UiContext::get`]. Locale keys render their
+/// Resolves `value` through [`UiConfig::get`]. Locale keys render their
 /// translation; literals such as `">"`, `"0 / 0"` or already formatted values
 /// render unchanged because `get` falls back to the key itself.
-pub fn resolve(ui: &UiContext, language: Language, value: &str) -> String {
+pub fn resolve(ui: &UiConfig, language: Language, value: &str) -> String {
     ui.get(language, value).to_string()
 }
 
 /// Text bundle rendered verbatim. Prefer [`label`] so locale keys are resolved.
 fn label_raw(
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     value: impl Into<String>,
     size: f32,
@@ -204,7 +175,7 @@ fn label_raw(
 
 /// Text bundle whose content is resolved through the localization tables.
 pub fn label(
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     value: impl Into<String>,
     size: f32,
@@ -217,7 +188,7 @@ pub fn label(
 
 /// [`label`] tagged with [`TranslationKey`] so it follows language changes.
 fn keyed_label(
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     key: &'static str,
     size: f32,
@@ -249,7 +220,7 @@ fn spawn_wrapped(commands: &mut Commands, parent: Entity, text: impl Bundle) -> 
 pub fn spawn_label(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     value: impl Into<String>,
     size: f32,
@@ -263,7 +234,7 @@ pub fn spawn_label(
 pub fn spawn_translation(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     key: &'static str,
     size: f32,
@@ -279,7 +250,7 @@ pub fn spawn_translation(
 pub fn spawn_wrapped_text(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     value: impl Into<String>,
     size: f32,
@@ -292,7 +263,7 @@ pub fn spawn_wrapped_text(
 pub fn spawn_wrapped_translation(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     key: &'static str,
     size: f32,
@@ -309,7 +280,7 @@ pub fn spawn_wrapped_translation(
 pub fn spawn_section_header(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     key: &'static str,
 ) -> Entity {
@@ -349,118 +320,6 @@ pub fn spawn_section_header(
     ));
 
     header
-}
-
-/// Stat row: the label comes from a locale key, the value is caller-provided.
-pub fn spawn_stat_row(
-    commands: &mut Commands,
-    parent: Entity,
-    ui: &UiContext,
-    language: Language,
-    key: &'static str,
-    value: impl Into<String>,
-    value_color: Color,
-) -> Entity {
-    let row_entity = commands
-        .spawn((
-            Node {
-                width: Val::Percent(100.0),
-                flex_direction: FlexDirection::Row,
-                justify_content: JustifyContent::SpaceBetween,
-                align_items: AlignItems::Center,
-                column_gap: Val::Px(8.0),
-                ..default()
-            },
-            ChildOf(parent),
-        ))
-        .id();
-
-    spawn_translation(commands, row_entity, ui, language, key, 12.0, MUTED);
-    spawn_label(commands, row_entity, ui, language, value, 12.0, value_color);
-
-    row_entity
-}
-
-// Buttons
-
-pub fn button_frame(bg: Color) -> impl Bundle {
-    (
-        Node {
-            padding: UiRect::axes(Val::Px(10.0), Val::Px(5.0)),
-            border: UiRect::all(Val::Px(1.0)),
-            border_radius: BorderRadius::all(Val::Px(4.0)),
-            justify_content: JustifyContent::Center,
-            align_items: AlignItems::Center,
-            ..default()
-        },
-        BackgroundColor(bg),
-        BorderColor::all(BORDER_SOFT),
-        Pickable::default(),
-    )
-}
-
-/// Creates a button with the given label bundle and hover colours. The
-/// returned entity is clickable; callers attach their own click observer.
-fn spawn_labeled_button(
-    commands: &mut Commands,
-    parent: Entity,
-    label: impl Bundle,
-    bg: Color,
-    hover: Color,
-) -> Entity {
-    let button = commands.spawn((button_frame(bg), ChildOf(parent))).id();
-    commands.spawn((label, ChildOf(button)));
-    add_hover(commands, button, bg, hover);
-
-    button
-}
-
-/// Small text button bound to a static locale key.
-pub fn spawn_button(
-    commands: &mut Commands,
-    parent: Entity,
-    ui: &UiContext,
-    language: Language,
-    key: &'static str,
-    bg: Color,
-    hover: Color,
-) -> Entity {
-    let label = (
-        label_raw(
-            ui,
-            language,
-            resolve(ui, language, key).to_uppercase(),
-            11.0,
-            TEXT,
-        ),
-        TranslationKey(key),
-    );
-
-    spawn_labeled_button(commands, parent, label, bg, hover)
-}
-
-/// Button with a free-form label, used for values with numbers inside such as
-/// `Upgrade 40g`. The label is passed through localization, so a locale key
-/// also works.
-pub fn spawn_text_button(
-    commands: &mut Commands,
-    parent: Entity,
-    ui: &UiContext,
-    language: Language,
-    value: impl Into<String>,
-    bg: Color,
-    hover: Color,
-) -> Entity {
-    let value = value.into();
-    let label = label_raw(
-        ui,
-        language,
-        resolve(ui, language, &value).to_uppercase(),
-        11.0,
-        TEXT,
-    );
-
-    spawn_labeled_button(commands, parent, label, bg, hover)
 }
 
 /// Changes the background while the pointer is inside the entity's subtree.
@@ -524,55 +383,4 @@ pub fn spawn_race_icon(
             ChildOf(parent),
         ))
         .id()
-}
-
-/// Thin horizontal health bar.
-pub fn spawn_health_bar(
-    commands: &mut Commands,
-    parent: Entity,
-    width: f32,
-    current: u16,
-    max: u16,
-) -> Entity {
-    let ratio = if max == 0 {
-        0.0
-    } else {
-        (current as f32 / max as f32).clamp(0.0, 1.0)
-    };
-    let color = if ratio > 0.5 {
-        HP_GOOD
-    } else if ratio > 0.25 {
-        HP_WARN
-    } else {
-        HP_LOW
-    };
-
-    let track = commands
-        .spawn((
-            Node {
-                width: Val::Px(width),
-                height: Val::Px(5.0),
-                border_radius: BorderRadius::MAX,
-                overflow: Overflow::clip(),
-                ..default()
-            },
-            BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.55)),
-            Pickable::IGNORE,
-            ChildOf(parent),
-        ))
-        .id();
-
-    commands.spawn((
-        Node {
-            width: Val::Percent(ratio * 100.0),
-            height: Val::Percent(100.0),
-            border_radius: BorderRadius::MAX,
-            ..default()
-        },
-        BackgroundColor(color),
-        Pickable::IGNORE,
-        ChildOf(track),
-    ));
-
-    track
 }

@@ -4,15 +4,15 @@ use bevy::picking::Pickable;
 use bevy::prelude::*;
 
 use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::ui::UiContext;
-use crate::ui::in_game_ui::state::HudUiState;
 use crate::ui::in_game_ui::theme;
+use crate::world::game_configs::UiConfig;
+use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudUiState;
 
 /// Opens the relations overlay (and closes the pause menu).
 pub(super) fn spawn_relations_button(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
 ) {
     let button = spawn_text_button(commands, parent, ui, language, "relations");
@@ -23,23 +23,6 @@ pub(super) fn spawn_relations_button(
             click.propagate(false);
             hud.relations_open = !hud.relations_open;
             hud.burger_open = false;
-        });
-}
-
-/// Toggles the left information sidebar so the map can be inspected without it.
-pub(super) fn spawn_sidebar_toggle(
-    commands: &mut Commands,
-    parent: Entity,
-    ui: &UiContext,
-    language: Language,
-) {
-    let button = spawn_text_button(commands, parent, ui, language, "sidebar_toggle");
-
-    commands
-        .entity(button)
-        .observe(|mut click: On<PointerClick>, mut hud: ResMut<HudUiState>| {
-            click.propagate(false);
-            hud.sidebar_open = !hud.sidebar_open;
         });
 }
 
@@ -95,7 +78,7 @@ pub(super) fn spawn_burger_button(commands: &mut Commands, parent: Entity) {
 fn spawn_text_button(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     key: &'static str,
 ) -> Entity {

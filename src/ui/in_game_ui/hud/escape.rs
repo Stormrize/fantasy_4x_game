@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 
-use crate::ui::in_game_ui::state::HudUiState;
+use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudUiState;
 
 pub(crate) fn toggle_burger_on_escape(
     keyboard: Res<ButtonInput<KeyCode>>,

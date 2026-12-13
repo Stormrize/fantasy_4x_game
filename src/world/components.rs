@@ -49,6 +49,16 @@ pub enum GameMode {
     Offline,
 }
 
+/// Layer of a map cell, ordered from the bottom of the stack upwards.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum TileLayer {
+    Terrain = 0,
+    Resource = 1,
+    Building = 2,
+    Unit = 3,
+    Fog = 4,
+}
+
 #[derive(Component, Deserialize, Debug, Clone)]
 pub struct Cost {
     pub new_level_cost: Gold,

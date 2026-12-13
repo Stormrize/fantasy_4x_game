@@ -5,13 +5,13 @@ use bevy::prelude::*;
 
 use crate::app_state::AppState;
 use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::ui::UiContext;
-use crate::ui::in_game_ui::state::HudPart;
 use crate::ui::in_game_ui::theme;
+use crate::world::game_configs::UiConfig;
+use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudPart;
 
 use super::actions::spawn_menu_buttons;
 
-pub(crate) fn spawn_burger_overlay(commands: &mut Commands, ui: &UiContext, language: Language) {
+pub(crate) fn spawn_burger_overlay(commands: &mut Commands, ui: &UiConfig, language: Language) {
     let overlay = spawn_overlay_root(commands);
     let panel = spawn_panel(commands, overlay);
 

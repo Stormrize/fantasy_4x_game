@@ -6,11 +6,12 @@ use bevy::ui_widgets::ScrollArea;
 
 use crate::app_state::AppState;
 use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::ui::UiContext;
-use crate::ui::in_game_ui::state::{HudPart, HudUiState, RelationsBody};
+use crate::ui::in_game_ui::state::RelationsBody;
 use crate::ui::in_game_ui::theme;
+use crate::world::game_configs::UiConfig;
+use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::{HudPart, HudUiState};
 
-pub(crate) fn spawn_relations_panel(commands: &mut Commands, ui: &UiContext, language: Language) {
+pub(crate) fn spawn_relations_panel(commands: &mut Commands, ui: &UiConfig, language: Language) {
     let panel = spawn_panel_root(commands);
 
     spawn_header(commands, panel, ui, language);
@@ -34,10 +35,10 @@ fn spawn_panel_root(commands: &mut Commands) -> Entity {
             HudPart::Relations,
             Node {
                 position_type: PositionType::Absolute,
-                top: Val::Px(78.0),
-                right: Val::Px(10.0),
-                bottom: Val::Px(96.0),
-                width: Val::Px(380.0),
+                top: Val::Percent(10.0),
+                right: Val::Percent(1.0),
+                bottom: Val::Percent(30.0),
+                width: Val::Percent(20.0),
                 display: Display::None,
                 flex_direction: FlexDirection::Column,
                 padding: UiRect::all(Val::Px(10.0)),
@@ -56,7 +57,7 @@ fn spawn_panel_root(commands: &mut Commands) -> Entity {
 }
 
 /// Title on the left, close button on the right.
-fn spawn_header(commands: &mut Commands, panel: Entity, ui: &UiContext, language: Language) {
+fn spawn_header(commands: &mut Commands, panel: Entity, ui: &UiConfig, language: Language) {
     let header = commands
         .spawn((
             Node {
@@ -85,7 +86,7 @@ fn spawn_header(commands: &mut Commands, panel: Entity, ui: &UiContext, language
     spawn_close_button(commands, header, ui, language);
 }
 
-fn spawn_close_button(commands: &mut Commands, header: Entity, ui: &UiContext, language: Language) {
+fn spawn_close_button(commands: &mut Commands, header: Entity, ui: &UiConfig, language: Language) {
     let close = commands
         .spawn((
             Node {

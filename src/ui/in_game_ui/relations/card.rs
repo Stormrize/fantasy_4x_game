@@ -4,10 +4,8 @@ use bevy::picking::Pickable;
 use bevy::prelude::*;
 
 use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::io::startup_loading::ui_assets_loader_plugin::RacesUiRegistry;
-use crate::ui::UiContext;
 use crate::ui::in_game_ui::theme;
-use crate::world::game_configs::PlayerData;
+use crate::world::game_configs::{PlayerData, UiConfig};
 
 const RACE_ICON_SIZE: f32 = 34.0;
 
@@ -22,14 +20,13 @@ pub(super) struct PlayerCard<'a> {
 pub(super) fn spawn_player_card(
     commands: &mut Commands,
     body: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
-    races: &RacesUiRegistry,
     data: &PlayerCard,
 ) {
     let card = spawn_card_root(commands, body, data.is_local);
 
-    spawn_identity_row(commands, card, ui, language, races, data);
+    spawn_identity_row(commands, card, ui, language, data);
     spawn_stats_row(commands, card, ui, language, data);
     spawn_mana_row(
         commands,
@@ -74,9 +71,8 @@ fn spawn_card_root(commands: &mut Commands, body: Entity, is_local: bool) -> Ent
 fn spawn_identity_row(
     commands: &mut Commands,
     card: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
-    races: &RacesUiRegistry,
     data: &PlayerCard,
 ) {
     let player = data.player;
@@ -88,7 +84,7 @@ fn spawn_identity_row(
         .id();
 
     // Race icon, or a colored dot when the race has no icon.
-    if let Some(race_data) = races.0.get(&player.player_race) {
+    if let Some(race_data) = ui.races_data.get(&player.player_race) {
         theme::spawn_race_icon(commands, top, race_data.ui_icon.clone(), RACE_ICON_SIZE);
     } else {
         theme::spawn_dot(
@@ -127,7 +123,7 @@ fn spawn_identity_row(
 }
 
 /// Diplomatic stance. Always "neutral" until diplomacy exists.
-fn spawn_stance_badge(commands: &mut Commands, top: Entity, ui: &UiContext, language: Language) {
+fn spawn_stance_badge(commands: &mut Commands, top: Entity, ui: &UiConfig, language: Language) {
     let stance = commands
         .spawn((
             Node {
@@ -149,7 +145,7 @@ fn spawn_stance_badge(commands: &mut Commands, top: Entity, ui: &UiContext, lang
 fn spawn_stats_row(
     commands: &mut Commands,
     card: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     data: &PlayerCard,
 ) {
@@ -208,7 +204,7 @@ fn spawn_stats_row(
 fn spawn_mana_row(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     current: u16,
     maximum: u16,

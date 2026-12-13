@@ -5,9 +5,9 @@ use bevy::prelude::*;
 
 use crate::app_state::AppState;
 use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::ui::UiContext;
-use crate::ui::in_game_ui::state::HudPart;
 use crate::ui::in_game_ui::theme;
+use crate::world::game_configs::UiConfig;
+use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudPart;
 
 /// One localization key per help paragraph. Add a key here to add a paragraph.
 const HELP_KEYS: [&str; 6] = [
@@ -19,15 +19,15 @@ const HELP_KEYS: [&str; 6] = [
     "combat_help_6",
 ];
 
-pub(super) fn spawn_help_panel(commands: &mut Commands, ui: &UiContext, language: Language) {
+pub(super) fn spawn_help_panel(commands: &mut Commands, ui: &UiConfig, language: Language) {
     let panel = commands
         .spawn((
             HudPart::CombatHelp,
             Node {
                 position_type: PositionType::Absolute,
                 left: Val::Px(340.0),
-                right: Val::Px(150.0),
-                bottom: Val::Px(160.0),
+                right: Val::Px(420.0),
+                bottom: Val::Px(96.0),
                 display: Display::None,
                 flex_direction: FlexDirection::Column,
                 row_gap: Val::Px(4.0),

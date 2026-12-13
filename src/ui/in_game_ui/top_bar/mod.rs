@@ -13,10 +13,10 @@ use bevy::prelude::*;
 
 use crate::app_state::AppState;
 use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::ui::UiContext;
 use crate::ui::in_game_ui::theme;
+use crate::world::game_configs::UiConfig;
 
-use buttons::{spawn_burger_button, spawn_relations_button, spawn_sidebar_toggle};
+use buttons::{spawn_burger_button, spawn_relations_button};
 use mana_bar::spawn_mana_bar;
 use resources::spawn_resource_pills;
 use turn_status::spawn_turn_chip;
@@ -25,7 +25,7 @@ pub(crate) use mana_bar::update_mana_bar;
 pub(crate) use resources::{update_income_texts, update_resource_texts};
 pub(crate) use turn_status::update_turn_status;
 
-pub(super) fn spawn_top_bar(commands: &mut Commands, ui: &UiContext, language: Language) {
+pub(super) fn spawn_top_bar(commands: &mut Commands, ui: &UiConfig, language: Language) {
     let bar = spawn_bar_root(commands);
 
     // Left group: empire resources.
@@ -34,11 +34,10 @@ pub(super) fn spawn_top_bar(commands: &mut Commands, ui: &UiContext, language: L
 
     spawn_mana_bar(commands, bar, ui, language);
 
-    // Right group: turn indicator, relations, sidebar toggle and the pause menu.
+    // Right group: turn indicator, relations and the pause menu.
     let right = spawn_group(commands, bar, JustifyContent::FlexEnd);
     spawn_turn_chip(commands, right, ui, language);
     spawn_relations_button(commands, right, ui, language);
-    spawn_sidebar_toggle(commands, right, ui, language);
     spawn_burger_button(commands, right);
 }
 
@@ -47,10 +46,10 @@ fn spawn_bar_root(commands: &mut Commands) -> Entity {
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                top: Val::Px(10.0),
-                left: Val::Px(10.0),
-                right: Val::Px(10.0),
-                height: Val::Px(58.0),
+                top: Val::Percent(2.0),
+                left: Val::Percent(1.0),
+                right: Val::Percent(1.0),
+                height: Val::Percent(7.0),
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
                 column_gap: Val::Px(14.0),

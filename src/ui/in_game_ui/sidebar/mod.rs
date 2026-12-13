@@ -1,51 +1,62 @@
-//! Civilian sidebar: player card, world overview and collapsible information
-//! sections.
+//! Static codex sidebar: a collapsible tree of every race that is replaced by
+//! the detail of the selected entry.
 //!
-//! The sidebar is an information panel, not an action panel. It shows the owned
-//! cities, the army, and the parts of the world the player has already
-//! discovered. Selection details are merged into the lists: clicking a tile on
-//! the map selects it by both position and layer, opens the matching section and
-//! highlights the matching row with its details inline.
+//! The codex content is a pure glossary. It reads only the static data in
+//! `world::game_resources::data` (and the `UiConfig` copies loaded at startup)
+//! and never touches the world maps, the ECS, or the player state. The one
+//! exception is the inspected map cell written by the info action, which the
+//! command panel uses. Because the content is static, the tree is spawned once
+//! and never rebuilt; only the detail pane is redrawn, and only when the player
+//! selects something.
 //!
-//! The body is rebuilt only when the underlying game state changes.
+//! # Layout
 //!
-//! # Data flow of one rebuild
+//! The panel shows exactly one scrollable area at a time. Clicking a leaf entry
+//! covers the tree with the entry detail; the back button returns to the tree.
 //!
 //! ```text
-//! ECS / resources ──gather──▶ UnitIndex, BuildingIndex, Discovery
-//!                                   │
-//!                         SidebarModel (+ selection, view, phase)
-//!                                   │
-//!                    sections::spawn_*  ──▶  UI entities
+//! ┌───────────────────────────────┐   ┌───────────────────────────────┐
+//! │ Codex                         │   │ Codex                         │
+//! ├───────────────────────────────┤   ├───────────────────────────────┤
+//! │ Fire Mages                    │   │ < Back                        │
+//! │   Buildings                   │   │ Fireball                      │
+//! │   Skills                      │   │ ─────────────────────────     │
+//! │   Effects                     │   │ selected entry + stats        │
+//! │     Buffs / Debuffs           │   │                               │
+//! │   Resources                   │   │                               │
+//! │     Common / Rare             │   │                               │
+//! │   Terrain                     │   │                               │
+//! │   Units                       │   │                               │
+//! └───────────────────────────────┘   └───────────────────────────────┘
+//!             tree                                entry
 //! ```
 //!
 //! # Files
 //!
-//! | file              | responsibility                                         |
-//! |-------------------|--------------------------------------------------------|
-//! | `shell.rs`        | outer panel, player card, show/hide                    |
-//! | `rebuild.rs`      | the rebuild system and selection → view sync           |
-//! | `params.rs`       | `SystemParam` bundles and query aliases                |
-//! | `gather.rs`       | ECS → plain view structs                               |
-//! | `data.rs`         | view structs (`UnitView`, `Discovery`, ...)            |
-//! | `grid.rs`         | `pos -> item` lookup and grid index math               |
-//! | `model.rs`        | `SidebarModel`: everything a section needs to draw     |
-//! | `sections/`       | one file per sidebar section                           |
-//! | `widgets.rs`      | reusable UI pieces (headers, rows, buttons)            |
-//! | `interactions.rs` | click observers attached to rows                       |
-//! | `format.rs`       | localization keys, labels and colors                   |
+//! | file           | responsibility                                     |
+//! |----------------|----------------------------------------------------|
+//! | `shell.rs`     | panel layout, title, scroll areas, slide toggle    |
+//! | `tree.rs`      | spawning the tree rows and their fold state        |
+//! | `tree_systems` | syncing fold visibility and selection highlight    |
+//! | `state.rs`     | marker components for the tree and detail pane     |
+//! | `catalog.rs`   | static reads of races, units, buildings, effects   |
+//! | `labels.rs`    | names, locale keys, colours and value formatting   |
+//! | `palette.rs`   | grey palette with golden borders and yellow select |
+//! | `icons.rs`     | icon slots with placeholders for future art        |
+//! | `widgets.rs`   | cards, stats, navigation rows and link chips       |
+//! | `detail/`      | one renderer per entry kind                        |
 
-mod data;
-mod format;
-mod gather;
-mod grid;
-mod interactions;
-mod model;
-mod params;
-mod rebuild;
-mod sections;
+mod catalog;
+mod detail;
+mod icons;
+mod labels;
+mod palette;
 mod shell;
+mod state;
+mod tree;
+mod tree_systems;
 mod widgets;
 
-pub(crate) use rebuild::rebuild_sidebar;
-pub(crate) use shell::{spawn_sidebar, sync_sidebar_visibility};
+pub(crate) use detail::sync_detail;
+pub(crate) use shell::{animate_sidebar_visibility, spawn_sidebar, sync_sidebar_mode};
+pub(crate) use tree_systems::sync_tree;

@@ -4,10 +4,10 @@ use bevy::picking::Pickable;
 use bevy::prelude::*;
 
 use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::ui::UiContext;
 use crate::ui::in_game_ui::state::{ResourceIncomeKind, ResourceKind};
 use crate::ui::in_game_ui::theme;
 use crate::world::components::Id;
+use crate::world::game_configs::UiConfig;
 use crate::world::game_configs::{GameLogicConfig, Players};
 use crate::world::game_resources::building_map::BuildingMap;
 use crate::world::game_resources::data::building::{BuildingLevel, Levels};
@@ -17,7 +17,7 @@ use crate::world::game_resources::data::building::{BuildingLevel, Levels};
 pub(super) fn spawn_resource_pills(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
 ) {
     let pills = [
@@ -38,7 +38,7 @@ pub(super) fn spawn_resource_pills(
 fn spawn_resource_pill(
     commands: &mut Commands,
     parent: Entity,
-    ui: &UiContext,
+    ui: &UiConfig,
     language: Language,
     name_key: &'static str,
     color: Color,

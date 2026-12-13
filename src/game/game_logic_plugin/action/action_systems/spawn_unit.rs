@@ -3,12 +3,12 @@ use bevy::math::IVec2;
 use crate::game::events::action_messages::RevealSource;
 use crate::game::game_logic_plugin::action::action_systems::fog_update::fog_update;
 use crate::game::game_logic_plugin::action::action_systems::{ActionCtx, tile};
+use crate::game::game_logic_plugin::action::rules::spawn_rules::hire_level;
 use crate::world::components::GameMode;
 use crate::world::game_resources::building_map::BuildingMap;
 use crate::world::game_resources::data::buffs_and_debuffs::{Buffs, Debuffs};
-use crate::world::game_resources::data::building::BuildingType;
 use crate::world::game_resources::data::unit::{
-    CombatUnit, HELPER, Helper, MovementPointsMax, UnitLevel, UnitType,
+    CombatUnit, HELPER, Helper, MovementPointsMax, UnitType,
 };
 use crate::world::game_resources::terrain_map::TerrainMap;
 use crate::world::game_resources::unit_map::UnitsMap;
@@ -31,6 +31,10 @@ pub fn spawn_unit(ctx: &mut ActionCtx, pos: IVec2, unit_type: UnitType) {
     if *city_id != current_player.id {
         return;
     }
+    // The building decides whether it can hire this unit and at which level.
+    let Some(level) = hire_level(*building_type, *building_level, unit_type) else {
+        return;
+    };
     let Some((nx, ny)) = find_free_adjacent(&ctx.terrain, &ctx.units_map, &ctx.buildings_map, x, y)
     else {
         return;
@@ -40,14 +44,8 @@ pub fn spawn_unit(ctx: &mut ActionCtx, pos: IVec2, unit_type: UnitType) {
     };
 
     match unit_type {
-        // Helper: only in a capital, a captured city or a spawning building.
+        // Helper: a single archetype, so its level is irrelevant.
         UnitType::Helper => {
-            if !matches!(
-                *building_type,
-                BuildingType::Capital | BuildingType::CapturedCity | BuildingType::SpawningBuilding
-            ) {
-                return;
-            }
             if player.gold < HELPER.unit_cost.0 {
                 return;
             }
@@ -81,11 +79,8 @@ pub fn spawn_unit(ctx: &mut ActionCtx, pos: IVec2, unit_type: UnitType) {
                 true,
             );
         }
-        // Combat unit: only in a spawning building.
+        // Combat unit: only a spawning building offers these.
         unit_type => {
-            if *building_type != BuildingType::SpawningBuilding {
-                return;
-            }
             if levels.stats(*building_level).spawn_capacity() == 0 {
                 return;
             }
@@ -93,12 +88,10 @@ pub fn spawn_unit(ctx: &mut ActionCtx, pos: IVec2, unit_type: UnitType) {
                 return;
             };
             let data = &units_data.0[unit_type.index()];
-            let cost = data
-                .level_economy
-                .level_cost(UnitLevel::Beginner)
-                .unwrap()
-                .new_level_cost;
-            if player.gold < cost {
+            let Some(cost) = data.level_economy.level_cost(level) else {
+                return;
+            };
+            if player.gold < cost.new_level_cost {
                 return;
             }
 
@@ -106,7 +99,7 @@ pub fn spawn_unit(ctx: &mut ActionCtx, pos: IVec2, unit_type: UnitType) {
                 // TODO: send http request
             }
 
-            player.gold -= cost;
+            player.gold -= cost.new_level_cost;
 
             // Freshly hired units start with every ability ready, so the live
             // `cool_down_turns` is zeroed on this unit's copy of the abilities.
@@ -121,7 +114,7 @@ pub fn spawn_unit(ctx: &mut ActionCtx, pos: IVec2, unit_type: UnitType) {
                     CombatUnit {
                         player_id: *city_id,
                         player_race: city_race.clone(),
-                        level: UnitLevel::Beginner,
+                        level,
                         unit_data,
                         active_buffs: Buffs::default(),
                         active_debuffs: Debuffs::default(),
