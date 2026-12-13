@@ -73,7 +73,7 @@ pub struct CameraConfig {
 }
 
 impl CameraConfig {
-    pub fn new(settings: &SettingsConfig, game_config: PlayerConfig) -> Self {
+    pub fn new(settings: &SettingsConfig, game_config: &PlayerConfig) -> Self {
         Self {
             min_orthographic_scale: settings.tile_size,
             max_orthographic_scale: game_config.map_size as u8 as f32 * 1.5,
@@ -114,7 +114,7 @@ pub struct GenerationConfig {
 }
 
 impl GenerationConfig {
-    pub fn new(player_config: PlayerConfig, local_player_config: &LocalPlayerConfig) -> Self {
+    pub fn new(player_config: &PlayerConfig, local_player_config: &LocalPlayerConfig) -> Self {
         Self {
             seed: local_player_config.seed,
             terrain_size: player_config.map_size as usize,
@@ -157,7 +157,7 @@ pub struct RenderConfig {
 
 impl RenderConfig {
     pub fn new(
-        player_config: PlayerConfig,
+        player_config: &PlayerConfig,
         settings_config: &SettingsConfig,
         assets_registry: HashMap<PlayerRace, RaceAssets>,
     ) -> Self {
@@ -174,6 +174,8 @@ impl RenderConfig {
 
 #[derive(Resource, Default, Debug)]
 pub struct UiConfig {
+    /// Race that player has chosen.
+    pub player_race: Option<PlayerRace>,
     /// Per-race UI data (icons, manifest paths, descriptions).
     pub races_data: HashMap<PlayerRace, UiRaceData>,
     /// Unit stats for every race, loaded once at startup so both the UI and
@@ -188,6 +190,24 @@ pub struct UiConfig {
 }
 
 impl UiConfig {
+    pub fn new(
+        player_race: Option<PlayerRace>,
+        races_data: HashMap<PlayerRace, UiRaceData>,
+        units_data: HashMap<PlayerRace, UnitsData>,
+        buildings_data: HashMap<PlayerRace, BuildingsData>,
+        localization: Localization,
+        fonts: Fonts,
+    ) -> Self {
+        Self {
+            player_race,
+            races_data,
+            units_data,
+            buildings_data,
+            localization,
+            fonts,
+        }
+    }
+
     pub fn ui_race_data_of(&self, player: &PlayerRace) -> &UiRaceData {
         &self.races_data[player]
     }
@@ -230,7 +250,7 @@ impl GameLogicConfig {
     pub fn new(
         units_data: HashMap<PlayerRace, UnitsData>,
         buildings_data: HashMap<PlayerRace, BuildingsData>,
-        config: PlayerConfig,
+        config: &PlayerConfig,
         local_config: &LocalPlayerConfig,
     ) -> Self {
         let ai_difficulty = Some(local_config.ai_difficulty);
@@ -261,11 +281,12 @@ impl GameLogicConfig {
     }
 }
 
-#[derive(Deserialize, Serialize, Debug, Clone, Copy)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct PlayerConfig {
     pub map_size: MapSize,
     pub map_shape: MapShape,
     pub id: Id,
+    pub race: PlayerRace,
 }
 
 impl Default for PlayerConfig {
@@ -274,16 +295,18 @@ impl Default for PlayerConfig {
             map_size: MapSize::Medium,
             map_shape: MapShape::Jagged,
             id: Id::default(),
+            race: PlayerRace::default(),
         }
     }
 }
 
 impl PlayerConfig {
-    pub fn new(map_size: MapSize, map_shape: MapShape, id: Id) -> Self {
+    pub fn new(map_size: MapSize, map_shape: MapShape, id: Id, race: PlayerRace) -> Self {
         Self {
             map_size,
             map_shape,
             id,
+            race,
         }
     }
 }

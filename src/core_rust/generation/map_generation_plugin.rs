@@ -78,7 +78,7 @@ fn generate_map_resources(config: &GenerationConfig) -> GeneratedMapResources {
 fn start_map_generation(mut commands: Commands, config_type: Res<ConfigType>) {
     match &config_type.game_mode {
         GameModeConfig::Local(config) => {
-            let generation_config = GenerationConfig::new(config_type.player_config, config);
+            let generation_config = GenerationConfig::new(&config_type.player_config, config);
             let task = AsyncComputeTaskPool::get()
                 .spawn(async move { generate_map_resources(&generation_config) });
 

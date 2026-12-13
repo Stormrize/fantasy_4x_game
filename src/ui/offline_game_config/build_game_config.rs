@@ -63,6 +63,7 @@ pub fn start_local_game(
     }
 
     let length_all = races.len() as u16;
+    let race = races[0].1.clone();
 
     let local_config = LocalPlayerConfig {
         seed,
@@ -79,7 +80,7 @@ pub fn start_local_game(
         GameMode::Offline,
     ));
 
-    let player_config = PlayerConfig::new(pending.map_size, pending.map_shape, id);
+    let player_config = PlayerConfig::new(pending.map_size, pending.map_shape, id, race);
     let game_mode = GameModeConfig::Local(local_config);
 
     let config_type = ConfigType {

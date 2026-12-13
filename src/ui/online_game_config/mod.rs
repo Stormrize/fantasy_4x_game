@@ -27,7 +27,7 @@ pub fn build_online_config(
         .keys()
         .enumerate()
         .map(|(index, race)| (Id(index as u16), race.clone()))
-        .collect();
+        .collect::<Vec<_>>();
 
     // todo get from server
     commands.insert_resource(TurnManager::new(
@@ -38,9 +38,10 @@ pub fn build_online_config(
         GameMode::Online,
     ));
 
+    let race = races[0].1.clone();
     let online_config = OnlinePlayerConfig { races };
     let game_mode = GameModeConfig::Multiplayer(online_config);
-    let player_config = PlayerConfig::new(MapSize::Medium, MapShape::Jagged, Id(0));
+    let player_config = PlayerConfig::new(MapSize::Medium, MapShape::Jagged, Id(0), race);
     let config_type = ConfigType {
         player_config,
         game_mode,

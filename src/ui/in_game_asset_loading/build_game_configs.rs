@@ -20,11 +20,11 @@ pub(super) fn build_game_configs(
     _event: On<BuildConfigs>,
     settings: Res<Persistent<SettingsConfig>>,
     config: Res<ConfigType>,
-    ui_config: Res<UiConfig>,
+    mut ui_config: ResMut<UiConfig>,
     mut races_assets_data: ResMut<RacesAssetsRegistry>,
     mut commands: Commands,
 ) {
-    let player_config = config.player_config;
+    let player_config = &config.player_config;
     build_camera_config(player_config, &settings, &mut commands);
     build_render_config(
         player_config,
@@ -33,10 +33,11 @@ pub(super) fn build_game_configs(
         &mut commands,
     );
     build_game_logic_config(&ui_config, player_config, &config.game_mode, &mut commands);
+    update_ui(player_config, &mut ui_config);
 }
 
 fn build_camera_config(
-    player_config: PlayerConfig,
+    player_config: &PlayerConfig,
     settings: &Persistent<SettingsConfig>,
     commands: &mut Commands,
 ) {
@@ -46,7 +47,7 @@ fn build_camera_config(
 
 fn build_game_logic_config(
     ui_config: &UiConfig,
-    player_config: PlayerConfig,
+    player_config: &PlayerConfig,
     game_mode: &GameModeConfig,
     commands: &mut Commands,
 ) {
@@ -77,7 +78,7 @@ fn build_game_logic_config(
 }
 
 fn build_render_config(
-    player_config: PlayerConfig,
+    player_config: &PlayerConfig,
     settings_config: &SettingsConfig,
     races_assets_data: &mut RacesAssetsRegistry,
     commands: &mut Commands,
@@ -86,4 +87,8 @@ fn build_render_config(
     let render_config = RenderConfig::new(player_config, settings_config, races_assets_registry.0);
     commands.insert_resource(render_config);
     commands.remove_resource::<RacesAssetsRegistry>();
+}
+
+fn update_ui(player_config: &PlayerConfig, ui_config: &mut UiConfig) {
+    ui_config.player_race = Some(player_config.race.clone());
 }

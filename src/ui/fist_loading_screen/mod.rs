@@ -72,13 +72,21 @@ fn build_ui_config(
     mut fonts: ResMut<Fonts>,
     commands: &mut Commands,
 ) {
-    let ui_config = UiConfig {
-        races_data: std::mem::take(&mut races.races_data),
-        units_data: std::mem::take(&mut units.0),
-        buildings_data: std::mem::take(&mut buildings.0),
-        localization: std::mem::take(&mut *localization),
-        fonts: std::mem::take(&mut *fonts),
-    };
+    let races_data = std::mem::take(&mut races.races_data);
+    let units_data = std::mem::take(&mut units.0);
+    let buildings_data = std::mem::take(&mut buildings.0);
+    let localization = std::mem::take(&mut *localization);
+    let fonts = std::mem::take(&mut *fonts);
+
+    let ui_config = UiConfig::new(
+        // note it must be changed to not default value
+        None,
+        races_data,
+        units_data,
+        buildings_data,
+        localization,
+        fonts,
+    );
 
     commands.insert_resource(ui_config);
     commands.remove_resource::<RacesUiData>();
