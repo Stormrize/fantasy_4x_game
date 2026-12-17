@@ -1,5 +1,5 @@
 use crate::app_state::AppState;
-use crate::world::game_configs::{CameraConfig, RenderConfig};
+use crate::world::game_configs::CameraConfig;
 use crate::world::hex;
 use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::math::ops::sqrt;
@@ -29,7 +29,8 @@ impl Plugin for CameraPlugin {
 pub struct MainCamera;
 
 fn setup_camera(mut commands: Commands, config: Res<CameraConfig>) {
-    let look_at = hex::map_center(config.terrain_size, config.tile_size);
+    let look_at = hex::tile_center(config.pos_x, config.pos_y, config.tile_size);
+    let look_at = look_at.extend(0.0).xzy();
     let map_extent = config.terrain_size as f32 * config.tile_size;
     let dist = map_extent.max(1.0) * 0.85;
     let camera_pos = look_at + Vec3::new(dist, dist, dist);

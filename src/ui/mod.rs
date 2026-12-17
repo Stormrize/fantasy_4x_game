@@ -8,11 +8,11 @@ use crate::ui::in_game_ui::InGameMenu;
 use crate::ui::offline_game_config::OfflineGameConfig;
 use crate::ui::online_game_config::OnlineGameConfig;
 use crate::ui::settings_menu::Settings;
-use crate::ui::{fist_loading_screen::InitialLoader, main_menu::MainMenu};
+use crate::ui::{first_loading_screen::InitialLoader, main_menu::MainMenu};
 
 mod about_me;
 mod colors;
-mod fist_loading_screen;
+mod first_loading_screen;
 mod in_game_asset_loading;
 mod in_game_ui;
 mod main_menu;

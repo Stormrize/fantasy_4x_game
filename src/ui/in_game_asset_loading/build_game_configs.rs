@@ -1,6 +1,6 @@
 use bevy::ecs::{
     observer::On,
-    system::{Commands, Res, ResMut},
+    system::{Commands, Query, Res, ResMut},
 };
 use bevy_persistent::Persistent;
 
@@ -10,22 +10,35 @@ use crate::{
         startup_loading::setting_loader_saver_plugin::SettingsConfig,
     },
     ui::in_game_asset_loading::BuildConfigs,
-    world::game_configs::{
-        CameraConfig, ConfigType, GameLogicConfig, GameModeConfig, PlayerConfig, PlayerData,
-        Players, RenderConfig, UiConfig,
+    world::{
+        components::Id,
+        game_configs::{
+            CameraConfig, ConfigType, GameLogicConfig, GameModeConfig, PlayerConfig, PlayerData,
+            Players, RenderConfig, UiConfig,
+        },
+        game_resources::{building_map::BuildingMap, data::building::BuildingType},
     },
 };
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn build_game_configs(
     _event: On<BuildConfigs>,
     settings: Res<Persistent<SettingsConfig>>,
     config: Res<ConfigType>,
+    buildings: Res<BuildingMap>,
+    buildings_q: Query<(&Id, &BuildingType)>,
     mut ui_config: ResMut<UiConfig>,
     mut races_assets_data: ResMut<RacesAssetsRegistry>,
     mut commands: Commands,
 ) {
     let player_config = &config.player_config;
-    build_camera_config(player_config, &settings, &mut commands);
+    build_camera_config(
+        player_config,
+        &settings,
+        &buildings,
+        buildings_q,
+        &mut commands,
+    );
     build_render_config(
         player_config,
         &settings,
@@ -39,9 +52,32 @@ pub(super) fn build_game_configs(
 fn build_camera_config(
     player_config: &PlayerConfig,
     settings: &Persistent<SettingsConfig>,
+    buildings: &BuildingMap,
+    buildings_q: Query<(&Id, &BuildingType)>,
     commands: &mut Commands,
 ) {
-    let camera_config = CameraConfig::new(settings, player_config);
+    let mut x = player_config.map_size as i32 / 2;
+    let mut y = player_config.map_size as i32 / 2;
+    for (idx, building) in buildings.map.iter().enumerate() {
+        let Some(building) = building else {
+            continue;
+        };
+        let Ok((id, b_type)) = buildings_q.get(*building) else {
+            continue;
+        };
+
+        if !matches!(b_type, BuildingType::Capital) {
+            continue;
+        }
+
+        if *id == player_config.id {
+            x = (idx / buildings.size) as i32;
+            y = (idx % buildings.size) as i32;
+            break;
+        }
+    }
+
+    let camera_config = CameraConfig::new(settings, player_config, x, y);
     commands.insert_resource(camera_config);
 }
 
