@@ -1,0 +1,14 @@
+mod affect_tests;
+mod build_entity_tests;
+mod delete_tests;
+mod effects_tests;
+mod end_turn_tests;
+mod fog_update_tests;
+mod gather_entity_tests;
+mod info_tests;
+mod move_entity_tests;
+mod router_tests;
+mod spawn_unit_tests;
+mod support;
+mod update_world_tests;
+mod upgrade_entity_tests;
