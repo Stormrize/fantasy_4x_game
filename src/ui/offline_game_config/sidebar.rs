@@ -8,13 +8,13 @@ use bevy::ui::Val;
 use bevy::utils::default;
 
 use super::components::PendingGameSetup;
-use crate::io::startup_loading::fonts_loader_plugin::Fonts;
-use crate::io::startup_loading::localization_loader_plugin::{Language, Localization};
 use crate::ui::TranslationKey;
 use crate::ui::colors::{COLOR_ACCENT_GOLD, COLOR_TEXT_PRIMARY};
 use crate::ui::offline_game_config::dropdown::spawn_dropdown;
 use crate::ui::offline_game_config::scrollable::spawn_number_picker;
 use crate::world::components::{AiDifficulty, MapShape, MapSize};
+use crate::world::ui_and_graphic_resources::fonts::Fonts;
+use crate::world::ui_and_graphic_resources::localization::{Language, Localization};
 const TITLE_KEY: &str = "setup_sidebar_title";
 
 const MAP_SIZE_LABEL_KEY: &str = "setup_map_size_label";

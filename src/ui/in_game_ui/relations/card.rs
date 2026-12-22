@@ -3,9 +3,9 @@
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::in_game_ui::theme;
 use crate::world::game_configs::{PlayerData, UiConfig};
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 const RACE_ICON_SIZE: f32 = 34.0;
 

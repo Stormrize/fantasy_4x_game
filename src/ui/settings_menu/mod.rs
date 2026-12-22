@@ -13,7 +13,7 @@ mod widgets;
 use bevy::prelude::*;
 pub use change_tracking::PendingSettingsChanges;
 
-use crate::app_state::AppState;
+use crate::app::AppState;
 
 pub(super) struct Settings;
 

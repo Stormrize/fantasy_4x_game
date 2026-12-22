@@ -35,9 +35,11 @@ pub(crate) use sync::{sync_command_buttons, update_command_layout};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 
-use crate::game::game_logic_plugin::components::AlreadySelectedTile;
+use crate::world::components::AlreadySelectedTile;
+use crate::world::components::Id;
 use crate::world::game_configs::{GameLogicConfig, Players, UiConfig};
 use crate::world::game_resources::building_map::BuildingMap;
+use crate::world::game_resources::data::building::{BuildingLevel, BuildingType};
 use crate::world::game_resources::resource_map::ResourceMap;
 use crate::world::game_resources::terrain_map::TerrainMap;
 use crate::world::game_resources::unit_map::UnitsMap;
@@ -54,7 +56,7 @@ const LOCKED_TINT: Color = Color::srgba(0.32, 0.32, 0.32, 0.55);
 
 /// Resources shared by the command-panel systems.
 #[derive(SystemParam)]
-pub(crate) struct CommandContext<'w> {
+pub(crate) struct CommandContext<'w, 's> {
     map: Res<'w, AlreadySelectedTile>,
     units_map: Res<'w, UnitsMap>,
     config: Res<'w, GameLogicConfig>,
@@ -63,4 +65,5 @@ pub(crate) struct CommandContext<'w> {
     buildings_map: Res<'w, BuildingMap>,
     resources_map: Res<'w, ResourceMap>,
     players: Res<'w, Players>,
+    building_levels: Query<'w, 's, (&'static Id, &'static BuildingType, &'static BuildingLevel)>,
 }

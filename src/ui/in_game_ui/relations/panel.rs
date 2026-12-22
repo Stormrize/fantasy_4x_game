@@ -4,12 +4,12 @@ use bevy::picking::Pickable;
 use bevy::prelude::*;
 use bevy::ui_widgets::ScrollArea;
 
-use crate::app_state::AppState;
-use crate::io::startup_loading::localization_loader_plugin::Language;
+use crate::app::AppState;
 use crate::ui::in_game_ui::state::RelationsBody;
 use crate::ui::in_game_ui::theme;
 use crate::world::game_configs::UiConfig;
 use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::{HudPart, HudUiState};
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 pub(crate) fn spawn_relations_panel(commands: &mut Commands, ui: &UiConfig, language: Language) {
     let panel = spawn_panel_root(commands);

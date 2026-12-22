@@ -33,7 +33,7 @@ pub(super) struct CommandView {
 
 impl CommandView {
     pub(super) fn new(
-        ctx: &CommandContext<'_>,
+        ctx: &CommandContext<'_, '_>,
         units: &SelectedUnitQuery,
         buildings: &BuildingQuery,
     ) -> Self {
@@ -101,7 +101,7 @@ pub(super) struct SlotView {
 pub(super) fn slot_view(
     kind: SlotKind,
     view: &CommandView,
-    ctx: &CommandContext<'_>,
+    ctx: &CommandContext<'_, '_>,
     armed_skill: u8,
 ) -> SlotView {
     match kind {
@@ -114,7 +114,7 @@ pub(super) fn slot_view(
 fn skill_view(
     skill: u8,
     view: &CommandView,
-    ctx: &CommandContext<'_>,
+    ctx: &CommandContext<'_, '_>,
     armed_skill: u8,
 ) -> SlotView {
     let index = skill as usize;
@@ -157,7 +157,7 @@ fn skill_view(
     }
 }
 
-fn helper_view(kind: SlotKind, view: &CommandView, ctx: &CommandContext<'_>) -> SlotView {
+fn helper_view(kind: SlotKind, view: &CommandView, ctx: &CommandContext<'_, '_>) -> SlotView {
     let available = helper_action_available(
         ctx,
         view.helper_pos,
@@ -190,7 +190,7 @@ fn helper_view(kind: SlotKind, view: &CommandView, ctx: &CommandContext<'_>) -> 
     }
 }
 
-fn spawn_view(unit_type: UnitType, view: &CommandView, ctx: &CommandContext<'_>) -> SlotView {
+fn spawn_view(unit_type: UnitType, view: &CommandView, ctx: &CommandContext<'_, '_>) -> SlotView {
     let offer = view
         .spawn_building
         .map(|(_, building, level)| (building, level));

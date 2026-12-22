@@ -4,13 +4,13 @@ use bevy::picking::Pickable;
 use bevy::prelude::*;
 use bevy_persistent::Persistent;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
 use crate::ui::in_game_ui::state::TurnStatusText;
 use crate::ui::in_game_ui::theme;
 use crate::world::game_configs::UiConfig;
 use crate::world::game_configs::{GameLogicConfig, Players};
+use crate::world::settings::SettingsConfig;
 use crate::world::turn_manager::TurnManager;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 // Spawning
 

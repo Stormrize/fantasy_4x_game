@@ -1,7 +1,7 @@
 use bevy::app::App;
 use bevy::prelude::{OnEnter, Plugin};
 
-use crate::app_state::AppState;
+use crate::app::AppState;
 use crate::ui::main_menu::spawn_start_menu::spawn_main_menu;
 
 mod spawn_start_menu;

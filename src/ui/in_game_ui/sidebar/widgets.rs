@@ -3,12 +3,12 @@
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::in_game_ui::theme;
 use crate::world::game_configs::UiConfig;
 use crate::world::ui_and_graphic_resources::in_game_ui::glossary_state::{
     GlossaryNode, GlossaryState,
 };
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 use super::icons::spawn_icon_slot;
 use super::palette;
@@ -16,6 +16,7 @@ use super::palette;
 /// Width of the icon in a detail header.
 const HEADER_ICON: f32 = 54.0;
 
+#[allow(clippy::too_many_arguments)]
 /// Page header: large icon, title and a small category line.
 pub fn spawn_detail_header(
     commands: &mut Commands,
@@ -169,6 +170,7 @@ pub fn spawn_description(
     theme::spawn_wrapped_translation(commands, parent, ui, language, key, 15.0, palette::MUTED)
 }
 
+#[allow(clippy::too_many_arguments)]
 /// Full-width clickable navigation row with an icon, title and subtitle.
 pub fn spawn_nav_row(
     commands: &mut Commands,
@@ -275,6 +277,7 @@ pub fn spawn_link_chip(
     chip
 }
 
+#[allow(clippy::too_many_arguments)]
 /// One applied effect: a clickable card with the effect name and its numbers.
 pub fn spawn_effect_instance(
     commands: &mut Commands,

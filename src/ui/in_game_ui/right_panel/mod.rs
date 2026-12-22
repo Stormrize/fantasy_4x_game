@@ -14,7 +14,6 @@
 mod end_turn;
 mod panel;
 mod skills;
-mod trees;
 
 pub(crate) use end_turn::sync_end_turn_caption;
 pub(crate) use panel::spawn_right_panel;

@@ -12,12 +12,12 @@ mod unit;
 use bevy::prelude::*;
 use bevy_persistent::Persistent;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
 use crate::world::game_configs::UiConfig;
+use crate::world::settings::SettingsConfig;
 use crate::world::ui_and_graphic_resources::in_game_ui::glossary_state::{
     GlossaryNode, GlossaryState,
 };
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 use super::state::DetailBody;
 use super::widgets::{spawn_muted_translation, spawn_section_text};

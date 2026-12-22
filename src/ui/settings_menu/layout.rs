@@ -1,5 +1,5 @@
-//! Сборка экрана: sidebar с вкладками + область контента + футер с
-//! кнопками. Наполнение вкладок — в `tab_content.rs`.
+//! Screen assembly: sidebar with tabs + content area + footer with
+//! buttons. Tab contents live in `tab_content.rs`.
 
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::platform::collections::HashSet;
@@ -12,11 +12,12 @@ use super::tab_content::build_tab_content;
 use super::tabs::SettingsTab;
 use super::theme;
 use super::widgets;
-use crate::app_state::AppState;
-use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
-use crate::world::game_configs::UiConfig;
+use crate::app::AppState;
 use crate::ui::colors::{COLOR_PANEL_BG, COLOR_SIDEBAR_BG, COLOR_TAB_ACTIVE_BG, COLOR_TAB_BG};
+use crate::world::events::app_messages::AppNavigation;
+use crate::world::game_configs::UiConfig;
+use crate::world::settings::SettingsConfig;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 fn tab_content_node(display: Display) -> Node {
     Node {
@@ -92,7 +93,7 @@ pub fn spawn_settings_menu(
         "settings_menu",
     );
 
-    // 1) контейнеры вкладок + их содержимое
+    // 1) tab containers + their contents
     let mut entries: Vec<TabEntry> = Vec::new();
     for tab in SettingsTab::ALL {
         let display = if tab == SettingsTab::World {
@@ -118,7 +119,7 @@ pub fn spawn_settings_menu(
         });
     }
 
-    // 2) кнопки вкладок
+    // 2) tab buttons
     for entry in entries.iter_mut() {
         let active = entry.tab == SettingsTab::World;
         entry.button = widgets::spawn_tab_button(
@@ -132,8 +133,8 @@ pub fn spawn_settings_menu(
         );
     }
 
-    // 3) переключение вешаем отдельно — обработчику нужен полный список кнопок,
-    // который на шаге 2 ещё не был готов
+    // 3) wire up switching separately — the handler needs the full list of buttons,
+    // which was not ready yet in step 2
     for i in 0..entries.len() {
         let target_tab = entries[i].tab;
         let button_id = entries[i].button;
@@ -238,8 +239,8 @@ fn spawn_footer(commands: &mut Commands, sidebar: Entity, ui: &UiConfig, languag
         1,
     );
     commands.entity(close_btn).observe(
-        |_click: On<PointerClick>, mut next_state: ResMut<NextState<AppState>>| {
-            next_state.set(AppState::MainMenu);
+        |_click: On<PointerClick>, mut navigation: MessageWriter<AppNavigation>| {
+            navigation.write(AppNavigation::OpenMainMenu);
         },
     );
 }

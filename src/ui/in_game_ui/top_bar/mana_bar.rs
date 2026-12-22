@@ -3,11 +3,11 @@
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::in_game_ui::state::{ManaFill, ManaValueText};
 use crate::ui::in_game_ui::theme;
 use crate::world::game_configs::UiConfig;
 use crate::world::game_configs::{GameLogicConfig, Players};
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 const MANA_BAR_WIDTH: f32 = 340.0;
 

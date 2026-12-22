@@ -2,11 +2,11 @@ use bevy::input::mouse::MouseScrollUnit;
 use bevy::prelude::*;
 use bevy::ui_widgets::ScrollArea;
 
-use crate::io::startup_loading::fonts_loader_plugin::Fonts;
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::colors::COLOR_ACCENT_GOLD;
 use crate::ui::offline_game_config::PendingGameSetup;
 use crate::ui::offline_game_config::colors::COLOR_TRACK_BG;
+use crate::world::ui_and_graphic_resources::fonts::Fonts;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 const COLS: usize = 5;
 const CENTER: i32 = (COLS / 2) as i32;

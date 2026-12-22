@@ -1,36 +1,29 @@
 use bevy::app::App;
-use bevy::prelude::{AppExtStates, Component, Plugin};
+use bevy::prelude::{Component, Plugin};
 
-use crate::app_state::AppState;
 use crate::ui::about_me::AboutMe;
-use crate::ui::in_game_asset_loading::InGameAssetLoader;
+use crate::ui::first_loading_screen::LoadingScreen;
 use crate::ui::in_game_ui::InGameMenu;
+use crate::ui::main_menu::MainMenu;
 use crate::ui::offline_game_config::OfflineGameConfig;
-use crate::ui::online_game_config::OnlineGameConfig;
 use crate::ui::settings_menu::Settings;
-use crate::ui::{first_loading_screen::InitialLoader, main_menu::MainMenu};
 
 mod about_me;
 mod colors;
 mod first_loading_screen;
-mod in_game_asset_loading;
 mod in_game_ui;
 mod main_menu;
 mod offline_game_config;
-mod online_game_config;
 mod settings_menu;
 
 pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
-        app.init_state::<AppState>()
-            .add_plugins(InitialLoader)
+        app.add_plugins(LoadingScreen)
             .add_plugins(MainMenu)
             .add_plugins(Settings)
             .add_plugins(OfflineGameConfig)
-            .add_plugins(OnlineGameConfig)
-            .add_plugins(InGameAssetLoader)
             .add_plugins(InGameMenu)
             .add_plugins(AboutMe);
     }

@@ -2,12 +2,12 @@
 
 use bevy::prelude::*;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::world::components::PlayerRace;
 use crate::world::game_configs::UiConfig;
 use crate::world::game_resources::data::buffs_and_debuffs::{Buff, Debuff};
 use crate::world::game_resources::data::unit::UnitType;
 use crate::world::ui_and_graphic_resources::in_game_ui::glossary_state::GlossaryNode;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 use super::super::catalog::{RaceView, ability_level, skill_icon_index};
 use super::super::labels;

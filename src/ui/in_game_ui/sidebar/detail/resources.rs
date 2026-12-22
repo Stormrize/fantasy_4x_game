@@ -2,12 +2,12 @@
 
 use bevy::prelude::*;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::world::components::PlayerRace;
 use crate::world::game_configs::UiConfig;
 use crate::world::game_resources::data::biome::BiomeType;
 use crate::world::game_resources::data::resource::{CommonKind, RareKind};
 use crate::world::ui_and_graphic_resources::in_game_ui::glossary_state::GlossaryNode;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 use super::super::labels;
 use super::super::palette;

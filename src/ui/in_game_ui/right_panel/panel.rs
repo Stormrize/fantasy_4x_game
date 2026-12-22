@@ -7,10 +7,10 @@
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
-use crate::app_state::AppState;
-use crate::io::startup_loading::localization_loader_plugin::Language;
+use crate::app::AppState;
 use crate::world::game_configs::GameLogicConfig;
 use crate::world::game_configs::UiConfig;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 use super::end_turn::spawn_end_turn_button;
 use super::skills::spawn_command_panel;

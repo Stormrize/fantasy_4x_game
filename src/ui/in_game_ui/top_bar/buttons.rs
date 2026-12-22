@@ -3,10 +3,10 @@
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::in_game_ui::theme;
 use crate::world::game_configs::UiConfig;
 use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudUiState;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 /// Opens the relations overlay (and closes the pause menu).
 pub(super) fn spawn_relations_button(

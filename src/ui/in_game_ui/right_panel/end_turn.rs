@@ -5,14 +5,14 @@
 
 use bevy::prelude::*;
 
-use crate::game::events::action_messages::Action;
 use crate::game::game_logic_plugin::combat::integration::ResolveCombat;
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::in_game_ui::theme;
+use crate::world::events::action_messages::Action;
 use crate::world::game_configs::GameLogicConfig;
 use crate::world::game_configs::UiConfig;
 use crate::world::turn_manager::TurnManager;
 use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudPart;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 /// Caption shown on the button; `sync_end_turn_caption` swaps them per phase.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]

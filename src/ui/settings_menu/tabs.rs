@@ -1,7 +1,7 @@
 //! Вкладки меню настроек. Тот же enum используется как "категория" для
 //! отслеживания изменений — см. `change_tracking.rs`.
 
-use crate::io::startup_loading::localization_loader_plugin::{Language, Localization};
+use crate::world::ui_and_graphic_resources::localization::{Language, Localization};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SettingsTab {

@@ -7,7 +7,6 @@
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::in_game_ui::theme;
 use crate::world::components::PlayerRace;
 use crate::world::game_configs::UiConfig;
@@ -17,6 +16,7 @@ use crate::world::game_resources::data::resource::{CommonKind, RareKind};
 use crate::world::ui_and_graphic_resources::in_game_ui::glossary_state::{
     Category, Folder, GlossaryNode, GlossaryState, SubCategory,
 };
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 use super::catalog::{COMBAT_UNIT_TYPES, RaceView, UNIT_TYPES, skill_icon_index};
 use super::icons::spawn_icon_slot;
@@ -190,6 +190,7 @@ fn spawn_category(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn spawn_sub(
     commands: &mut Commands,
     parent: Entity,

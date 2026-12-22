@@ -14,9 +14,6 @@ use bevy::ui::{BackgroundColor, BorderColor, FlexDirection, Val};
 use bevy::utils::default;
 use bevy_persistent::Persistent;
 
-use crate::io::startup_loading::fonts_loader_plugin::Fonts;
-use crate::io::startup_loading::localization_loader_plugin::{Language, Localization};
-use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
 use crate::ui::TranslationKey;
 use crate::ui::colors::{COLOR_ACCENT_GOLD, COLOR_TEXT_PRIMARY};
 use crate::ui::offline_game_config::PendingGameSetup;
@@ -24,6 +21,9 @@ use crate::ui::offline_game_config::colors::{
     COLOR_DROPDOWN_BG, COLOR_DROPDOWN_HOVER, COLOR_DROPDOWN_OPTION_BG,
 };
 use crate::world::game_configs::UiConfig;
+use crate::world::settings::SettingsConfig;
+use crate::world::ui_and_graphic_resources::fonts::Fonts;
+use crate::world::ui_and_graphic_resources::localization::{Language, Localization};
 #[derive(Component)]
 struct DropdownState {
     is_open: bool,

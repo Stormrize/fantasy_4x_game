@@ -3,9 +3,9 @@
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::in_game_ui::theme;
 use crate::world::game_configs::UiConfig;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 /// A wide, easy-to-hit button. `label` is a localization key (literals such as
 /// `"|<"` resolve to themselves), so the text follows language changes.

@@ -4,10 +4,10 @@ use bevy::prelude::*;
 use super::animation::panel_pose;
 use super::components::{CommandLayout, CommandSlot, SkillsPanel, SlotClick, SlotKind, SlotStrike};
 use super::{COMBAT_SLOT_COUNT, EMPTY_SLOT_BG};
-use crate::game::events::action_messages::Action;
 use crate::game::game_logic_plugin::action::rules::spawn_rules::SPAWN_SLOTS;
 use crate::ui::in_game_ui::state::CombatUiState;
 use crate::ui::in_game_ui::theme;
+use crate::world::events::action_messages::Action;
 use crate::world::game_resources::data::building::BuildingType;
 
 /// Width of the skills panel inside the right-hand row (the rest is the
@@ -31,7 +31,7 @@ const BUILDINGS: [BuildingType; 6] = [
     BuildingType::House,
     BuildingType::MediumBuilding,
     BuildingType::LargeBuilding,
-    BuildingType::SpawningBuilding,
+    BuildingType::RallyPoint,
     BuildingType::ResearchCenter,
     BuildingType::UniqueRaceBuilding,
 ];
@@ -259,8 +259,9 @@ fn on_slot_click(
         }
         Some(SlotClick::Build(pos, building_type)) => {
             actions.write(Action::Build {
-                entity_pos: pos,
-                building_type: Some(building_type),
+                builder_pos: pos,
+                building_pos: pos,
+                building_type,
             });
         }
         Some(SlotClick::Spawn(city_pos, unit_type)) => {

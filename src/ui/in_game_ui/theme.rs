@@ -8,10 +8,10 @@
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::TranslationKey;
 use crate::ui::colors::{COLOR_ACCENT_GOLD, COLOR_TEXT_MUTED, COLOR_TEXT_PRIMARY};
 use crate::world::game_configs::UiConfig;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 // ---------------------------------------------------------------------------
 // Palette
@@ -20,7 +20,6 @@ use crate::world::game_configs::UiConfig;
 pub const PANEL_BG: Color = Color::srgba(0.071, 0.059, 0.051, 0.95);
 pub const PANEL_BG_SOFT: Color = Color::srgba(0.114, 0.098, 0.086, 0.94);
 pub const SLOT_BG: Color = Color::srgba(0.157, 0.129, 0.110, 0.85);
-pub const SLOT_BG_HOVER: Color = Color::srgba(0.235, 0.192, 0.145, 0.95);
 pub const HIGHLIGHT_BG: Color = Color::srgba(0.478, 0.353, 0.149, 0.55);
 pub const OVERLAY_BG: Color = Color::srgba(0.020, 0.016, 0.012, 0.82);
 
@@ -35,8 +34,6 @@ pub const BUTTON_BG: Color = Color::srgba(0.173, 0.141, 0.118, 0.95);
 pub const BUTTON_BG_HOVER: Color = Color::srgba(0.267, 0.216, 0.169, 0.98);
 pub const PRIMARY_BG: Color = Color::srgba(0.302, 0.098, 0.098, 0.98);
 pub const PRIMARY_BG_HOVER: Color = Color::srgba(0.435, 0.145, 0.145, 1.0);
-pub const DANGER_BG: Color = Color::srgba(0.267, 0.078, 0.078, 0.98);
-pub const DANGER_BG_HOVER: Color = Color::srgba(0.400, 0.118, 0.118, 1.0);
 
 pub const MANA: Color = Color::srgb(0.235, 0.478, 0.902);
 pub const MANA_TEXT: Color = Color::srgb(0.612, 0.769, 0.988);
@@ -45,10 +42,6 @@ pub const MANA_TRACK: Color = Color::srgba(0.043, 0.078, 0.153, 0.95);
 pub const RES_GOLD: Color = Color::srgb(0.886, 0.714, 0.259);
 pub const RES_FOOD: Color = Color::srgb(0.427, 0.702, 0.271);
 pub const RES_SCIENCE: Color = Color::srgb(0.463, 0.612, 0.929);
-
-pub const HP_GOOD: Color = Color::srgb(0.404, 0.729, 0.365);
-pub const HP_WARN: Color = Color::srgb(0.855, 0.690, 0.235);
-pub const HP_LOW: Color = Color::srgb(0.831, 0.290, 0.290);
 
 pub const MOVE_POINT: Color = Color::srgb(0.639, 0.812, 0.925);
 pub const ENEMY: Color = Color::srgb(0.878, 0.420, 0.353);
@@ -127,24 +120,6 @@ pub fn spacer() -> Node {
         flex_grow: 1.0,
         ..default()
     }
-}
-
-/// Bordered panel used by the sidebar detail cards.
-pub fn card(bg: Color) -> impl Bundle {
-    (
-        Node {
-            width: Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
-            row_gap: Val::Px(3.0),
-            padding: UiRect::all(Val::Px(7.0)),
-            border: UiRect::all(Val::Px(1.0)),
-            border_radius: BorderRadius::all(Val::Px(6.0)),
-            ..default()
-        },
-        BackgroundColor(bg),
-        BorderColor::all(BORDER_SOFT),
-        Pickable::IGNORE,
-    )
 }
 
 /// Resolves `value` through [`UiConfig::get`]. Locale keys render their

@@ -1,22 +1,21 @@
-use bevy::app::AppExit;
 use bevy::color::Color;
 use bevy::ecs::system::Res;
 use bevy::picking::events::PointerClick;
 use bevy::prelude::{
     BorderColor, BorderRadius, Bundle, ChildOf, Commands, Component, DespawnOnExit, Entity, Font,
-    FontSize, Handle, MessageWriter, NextState, On, Query, ResMut, Text, TextColor, TextFont,
-    UiRect,
+    FontSize, Handle, MessageWriter, On, Query, Text, TextColor, TextFont, UiRect,
 };
 use bevy::text::FontSource;
 use bevy::ui::{AlignItems, BackgroundColor, FlexDirection, JustifyContent, Node, Val};
 use bevy::utils::default;
 use bevy_persistent::Persistent;
 
-use crate::app_state::AppState;
-use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
+use crate::app::AppState;
 use crate::ui::TranslationKey;
 use crate::ui::colors::{COLOR_ACCENT_GOLD, COLOR_DANGER_BG, COLOR_PANEL_BG};
+use crate::world::events::app_messages::AppNavigation;
 use crate::world::game_configs::UiConfig;
+use crate::world::settings::SettingsConfig;
 
 #[derive(Component)]
 pub(super) enum MainMenuButtons {
@@ -123,24 +122,25 @@ fn spawn_text_bundle(translated_text: &str, font: &Handle<Font>, key: &'static s
 fn check_button_clicked(commands: &mut Commands, container: Entity) {
     commands.entity(container).observe(
         |trigger: On<PointerClick>,
-         mut next_state: ResMut<NextState<AppState>>,
-         button_type: Query<&MainMenuButtons>,
-         mut exit: MessageWriter<AppExit>| {
+         mut navigation: MessageWriter<AppNavigation>,
+         button_type: Query<&MainMenuButtons>| {
             if let Ok(button_type) = button_type.get(trigger.entity) {
                 match button_type {
                     MainMenuButtons::Exit => {
-                        exit.write(AppExit::Success);
+                        navigation.write(AppNavigation::ExitGame);
                     }
                     MainMenuButtons::Multiplayer => {
-                        next_state.set(AppState::OnlineGameSetupMenu);
+                        navigation.write(AppNavigation::OpenOnlineSetup);
                     }
-                    MainMenuButtons::Settings => next_state.set(AppState::SettingsMenu),
+                    MainMenuButtons::Settings => {
+                        navigation.write(AppNavigation::OpenSettingsMenu);
+                    }
                     MainMenuButtons::Start => {
-                        next_state.set(AppState::OfflineGameSetupMenu);
+                        navigation.write(AppNavigation::OpenOfflineSetup);
                     }
                     MainMenuButtons::Resume => {
                         // todo not forget to load
-                        next_state.set(AppState::InGameRenderer);
+                        navigation.write(AppNavigation::ResumeGame);
                     }
                 }
             }

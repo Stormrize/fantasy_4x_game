@@ -1,4 +1,3 @@
-mod build_game_config;
 mod colors;
 mod components;
 mod dropdown;
@@ -15,10 +14,10 @@ use bevy::utils::default;
 use bevy_persistent::Persistent;
 pub use components::PendingGameSetup;
 
-use crate::app_state::AppState;
-use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
+use crate::app::AppState;
 use crate::ui::colors::{COLOR_PANEL_BG, COLOR_SIDEBAR_BG};
 use crate::world::game_configs::UiConfig;
+use crate::world::settings::SettingsConfig;
 
 pub struct OfflineGameConfig;
 

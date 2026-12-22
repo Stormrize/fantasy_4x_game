@@ -15,13 +15,13 @@ use bevy_persistent::Persistent;
 use super::change_tracking::PendingSettingsChanges;
 use super::tabs::SettingsTab;
 use super::theme;
-use crate::io::startup_loading::localization_loader_plugin::{Language, Localization};
-use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
 use crate::ui::TranslationKey;
 use crate::ui::colors::{
     COLOR_ACCENT_CRIMSON, COLOR_ACCENT_GOLD, COLOR_TAB_ACTIVE_BG, COLOR_TAB_BG, COLOR_TEXT_MUTED,
     COLOR_TEXT_PRIMARY, COLOR_TRACK_BG,
 };
+use crate::world::settings::SettingsConfig;
+use crate::world::ui_and_graphic_resources::localization::{Language, Localization};
 fn percent_of(value: f32, min: f32, max: f32) -> f32 {
     if max > min {
         ((value - min) / (max - min) * 100.0).clamp(0.0, 100.0)

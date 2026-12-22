@@ -3,13 +3,10 @@
 
 use bevy::prelude::*;
 
-use crate::game::events::action_messages::NewTile;
-use crate::game::game_logic_plugin::components::{
-    AlreadySelectedTile, JustSelectedTile, TileContent,
-};
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::in_game_ui::state::ArmyNav;
 use crate::world::components::Id;
+use crate::world::components::{AlreadySelectedTile, JustSelectedTile, TileContent};
+use crate::world::events::action_messages::NewTile;
 use crate::world::game_configs::GameLogicConfig;
 use crate::world::game_configs::UiConfig;
 use crate::world::game_resources::building_map::BuildingMap;
@@ -17,6 +14,7 @@ use crate::world::game_resources::data::unit::UnitLevel;
 use crate::world::game_resources::fog_map::FogMap;
 use crate::world::game_resources::resource_map::ResourceMap;
 use crate::world::game_resources::unit_map::UnitsMap;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 use super::buttons::spawn_combat_button;
 

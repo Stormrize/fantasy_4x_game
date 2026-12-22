@@ -2,11 +2,11 @@
 
 use bevy::prelude::*;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::world::components::PlayerRace;
 use crate::world::game_configs::UiConfig;
 use crate::world::game_resources::data::building::{BuildingLevel, BuildingType};
 use crate::world::ui_and_graphic_resources::in_game_ui::glossary_state::Category;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 use super::super::catalog::RaceView;
 use super::super::labels;
@@ -54,11 +54,12 @@ pub fn spawn(
         labels::building_desc_key(building_type),
     );
 
-    for level in [
-        BuildingLevel::Standard,
-        BuildingLevel::Advanced,
-        BuildingLevel::Complex,
-    ] {
+    let levels = if building.upgradable() {
+        &BuildingLevel::ALL[..]
+    } else {
+        &BuildingLevel::ALL[..1]
+    };
+    for &level in levels {
         let stats = building.stats(level);
         widgets::spawn_section_text(
             commands,

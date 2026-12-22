@@ -3,23 +3,21 @@
 use bevy::picking::events::{PointerClick, PointerOut, PointerOver};
 use bevy::prelude::{
     AlignItems, ChildOf, Commands, Component, Entity, FontSize, FontSource, GlobalZIndex,
-    ImageNode, JustifyContent, NextState, Node, On, PositionType, Query, Res, ResMut, Text,
-    TextColor, TextFont, UiRect, With,
+    ImageNode, JustifyContent, MessageWriter, Node, On, PositionType, Query, Res, Text, TextColor,
+    TextFont, UiRect, With,
 };
 use bevy::ui::{BackgroundColor, BorderColor, FlexDirection, Val};
 use bevy::utils::default;
 
-use super::build_game_config::start_local_game;
 use super::colors::*;
 use super::components::PendingGameSetup;
-use crate::app_state::AppState;
-use crate::io::startup_loading::fonts_loader_plugin::Fonts;
-use crate::io::startup_loading::localization_loader_plugin::{Language, Localization};
 use crate::ui::TranslationKey;
 use crate::ui::colors::{COLOR_ACCENT_GOLD, COLOR_TEXT_PRIMARY};
 use crate::world::components::PlayerRace;
-use crate::world::game_configs::UiConfig;
+use crate::world::events::app_messages::StartLocalGame;
 use crate::world::game_resources::data::ui_race_data::UiRaceData;
+use crate::world::ui_and_graphic_resources::fonts::Fonts;
+use crate::world::ui_and_graphic_resources::localization::{Language, Localization};
 
 const START_GAME_KEY: &str = "setup_start_game";
 const CLOSE_KEY: &str = "setup_close";
@@ -155,15 +153,14 @@ fn spawn_start_button(
                   mut commands: Commands,
                   pending: Res<PendingGameSetup>,
                   popups: Query<Entity, With<RacePopupRoot>>,
-                  mut next_state: ResMut<NextState<AppState>>,
-                  races_ui_registry: Res<UiConfig>| {
-                start_local_game(
-                    &mut commands,
-                    race.clone(),
-                    &races_ui_registry,
-                    &pending,
-                    &mut next_state,
-                );
+                  mut start_game: MessageWriter<StartLocalGame>| {
+                start_game.write(StartLocalGame {
+                    chosen_race: race.clone(),
+                    map_size: pending.map_size,
+                    map_shape: pending.map_shape,
+                    ai_difficulty: pending.ai_difficulty,
+                    bots_amount: pending.bots_amount,
+                });
                 for popup in &popups {
                     commands.entity(popup).despawn();
                 }

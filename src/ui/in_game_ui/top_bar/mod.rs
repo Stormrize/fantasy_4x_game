@@ -11,10 +11,10 @@ mod turn_status;
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
-use crate::app_state::AppState;
-use crate::io::startup_loading::localization_loader_plugin::Language;
+use crate::app::AppState;
 use crate::ui::in_game_ui::theme;
 use crate::world::game_configs::UiConfig;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 use buttons::{spawn_burger_button, spawn_relations_button};
 use mana_bar::spawn_mana_bar;

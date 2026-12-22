@@ -2,9 +2,8 @@ use bevy::prelude::*;
 
 use super::CommandContext;
 use super::components::CommandLayout;
-use crate::game::game_logic_plugin::action::action_systems::tile;
 use crate::game::game_logic_plugin::action::rules::spawn_rules::hireable_units;
-use crate::game::game_logic_plugin::components::TileLayer;
+use crate::world::components::TileLayer;
 use crate::world::components::{Id, PlayerRace};
 use crate::world::game_resources::building_map::BuildingMap;
 use crate::world::game_resources::data::building::{BuildingLevel, BuildingType};
@@ -12,6 +11,7 @@ use crate::world::game_resources::data::unit::{
     HelperBasicStats, LevelAbilities, UnitLevel, UnitType,
 };
 use crate::world::game_resources::unit_map::UnitsMap;
+use crate::world::grid::tile;
 
 pub(super) type SelectedUnitQuery<'w, 's> = Query<
     'w,
@@ -47,7 +47,7 @@ pub(super) enum Selection {
 
 /// Resolves the tile selected on the map. The command panel follows it; the
 /// codex sidebar's inspected cell is independent.
-pub(super) fn selection_at(ctx: &CommandContext<'_>) -> Option<(Selection, IVec2)> {
+pub(super) fn selection_at(ctx: &CommandContext<'_, '_>) -> Option<(Selection, IVec2)> {
     let pos = ctx.map.pos?;
     let layer = ctx.map.layer?;
     match layer {
@@ -60,16 +60,21 @@ pub(super) fn selection_at(ctx: &CommandContext<'_>) -> Option<(Selection, IVec2
 }
 
 /// Layout the current selection needs, or `None` when the panel has nothing to
-/// show (nothing selected, or a building without hire commands for the player).
+/// show (nothing selected, a unit or building that does not belong to the local
+/// player, or a building without hire commands for the player).
 pub(super) fn layout_for_selection(
-    ctx: &CommandContext<'_>,
+    ctx: &CommandContext<'_, '_>,
     units: &SelectedUnitQuery,
     buildings: &BuildingQuery,
 ) -> Option<CommandLayout> {
     let (selection, _) = selection_at(ctx)?;
     match selection {
         Selection::Unit(entity) => {
-            let (_, _, kind, ..) = units.get(entity).ok()?;
+            let (id, _, kind, ..) = units.get(entity).ok()?;
+            // Enemy units have no commands for the local player.
+            if *id != ctx.config.player.id {
+                return None;
+            }
             Some(if matches!(kind, UnitType::Helper) {
                 CommandLayout::Helper
             } else {

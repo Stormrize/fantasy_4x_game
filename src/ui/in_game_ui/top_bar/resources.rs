@@ -3,7 +3,6 @@
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::in_game_ui::state::{ResourceIncomeKind, ResourceKind};
 use crate::ui::in_game_ui::theme;
 use crate::world::components::Id;
@@ -11,6 +10,7 @@ use crate::world::game_configs::UiConfig;
 use crate::world::game_configs::{GameLogicConfig, Players};
 use crate::world::game_resources::building_map::BuildingMap;
 use crate::world::game_resources::data::building::{BuildingLevel, Levels};
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 // Spawning
 

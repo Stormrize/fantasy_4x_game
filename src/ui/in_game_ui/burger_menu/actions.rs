@@ -1,14 +1,13 @@
 //! The pause menu buttons and what each of them does.
 
-use bevy::app::AppExit;
 use bevy::picking::Pickable;
 use bevy::prelude::*;
 
-use crate::app_state::AppState;
-use crate::io::startup_loading::localization_loader_plugin::Language;
 use crate::ui::in_game_ui::theme;
+use crate::world::events::app_messages::AppNavigation;
 use crate::world::game_configs::UiConfig;
 use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudUiState;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
 /// Spawns all menu buttons, top to bottom.
 pub(super) fn spawn_menu_buttons(
@@ -59,10 +58,10 @@ fn spawn_main_menu_button(
     commands.entity(button).observe(
         |mut click: On<PointerClick>,
          mut hud: ResMut<HudUiState>,
-         mut next_state: ResMut<NextState<AppState>>| {
+         mut navigation: MessageWriter<AppNavigation>| {
             click.propagate(false);
             hud.burger_open = false;
-            next_state.set(AppState::MainMenu);
+            navigation.write(AppNavigation::OpenMainMenu);
         },
     );
 }
@@ -70,9 +69,9 @@ fn spawn_main_menu_button(
 fn spawn_exit_button(commands: &mut Commands, panel: Entity, ui: &UiConfig, language: Language) {
     let button = menu_button(commands, panel, ui, language, "exit_game");
     commands.entity(button).observe(
-        |mut click: On<PointerClick>, mut exit: MessageWriter<AppExit>| {
+        |mut click: On<PointerClick>, mut navigation: MessageWriter<AppNavigation>| {
             click.propagate(false);
-            exit.write(AppExit::Success);
+            navigation.write(AppNavigation::ExitGame);
         },
     );
 }

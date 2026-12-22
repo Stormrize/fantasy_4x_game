@@ -10,7 +10,10 @@ use std::mem::discriminant;
 use crate::world::components::PlayerRace;
 use crate::world::game_configs::UiConfig;
 use crate::world::game_resources::data::buffs_and_debuffs::{Buff, Debuff};
-use crate::world::game_resources::data::building::{BuildingData, BuildingType};
+use crate::world::game_resources::data::building::{
+    BuildingData, BuildingType, EYE_AND_WILL_BUILDINGS, PATH_BUILDINGS, SUPPORT_BUILDINGS,
+    WAR_BUILDINGS,
+};
 use crate::world::game_resources::data::ui_race_data::UiRaceData;
 use crate::world::game_resources::data::unit::{
     CombatUnitData, UniqueLevelAbility, UnitLevel, UnitType, UnitsData,
@@ -23,12 +26,11 @@ const PREFERRED_RACE_ORDER: [&str; 3] = ["FireMages", "StoneMages", "WaterMages"
 /// is not part of the codex.
 const HIDDEN_RACES: [&str; 1] = ["Barbarian"];
 
-/// Buildings shared by every race, in display order.
-pub const COMMON_BUILDINGS: [BuildingType; 8] = [
+/// Base buildings shared by every race, in display order.
+pub const COMMON_BUILDINGS: [BuildingType; 7] = [
     BuildingType::Capital,
     BuildingType::CapturedCity,
     BuildingType::BarbarianCity,
-    BuildingType::SpawningBuilding,
     BuildingType::House,
     BuildingType::MediumBuilding,
     BuildingType::LargeBuilding,
@@ -122,6 +124,10 @@ impl<'a> RaceView<'a> {
     /// race-specific building when it is loaded.
     pub fn building_types(&self) -> Vec<BuildingType> {
         let mut types = COMMON_BUILDINGS.to_vec();
+        types.extend(EYE_AND_WILL_BUILDINGS);
+        types.extend(PATH_BUILDINGS);
+        types.extend(WAR_BUILDINGS);
+        types.extend(SUPPORT_BUILDINGS);
         if self.buildings.is_some_and(|data| {
             data.0
                 .iter()

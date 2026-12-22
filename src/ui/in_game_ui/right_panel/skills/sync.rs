@@ -11,7 +11,7 @@ use crate::ui::in_game_ui::state::CombatUiState;
 /// Only does work when `AlreadySelectedTile` changed (or the panel was just
 /// spawned), so it can run every frame without a run condition.
 pub(crate) fn update_command_layout(
-    ctx: CommandContext,
+    ctx: CommandContext<'_, '_>,
     units: SelectedUnitQuery,
     buildings: BuildingQuery,
     panel: Single<&mut SkillsPanel>,
@@ -51,7 +51,7 @@ pub(crate) fn update_command_layout(
 /// Skipped while the panel is closed, so the content stays put during the exit
 /// animation.
 pub(crate) fn sync_command_buttons(
-    ctx: CommandContext,
+    ctx: CommandContext<'_, '_>,
     units: SelectedUnitQuery,
     buildings: BuildingQuery,
     panel: Single<&SkillsPanel>,

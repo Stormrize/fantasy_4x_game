@@ -5,12 +5,12 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy_persistent::Persistent;
 
-use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
 use crate::ui::in_game_ui::state::RelationsBody;
 use crate::world::components::Id;
 use crate::world::game_configs::{GameLogicConfig, Players, UiConfig};
 use crate::world::game_resources::building_map::BuildingMap;
 use crate::world::game_resources::unit_map::UnitsMap;
+use crate::world::settings::SettingsConfig;
 use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudUiState;
 
 use super::card::{PlayerCard, spawn_player_card};
