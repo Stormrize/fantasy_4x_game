@@ -61,7 +61,6 @@ pub enum TileLayer {
 
 #[derive(Default, Debug, Clone)]
 pub struct TileContent {
-    pub biome: bool,
     pub unit: bool,
     pub building: bool,
     pub resource: bool,
@@ -69,9 +68,8 @@ pub struct TileContent {
 }
 
 impl TileContent {
-    pub fn from_world(biome: bool, unit: bool, building: bool, resource: bool, fog: bool) -> Self {
+    pub fn from_world(unit: bool, building: bool, resource: bool, fog: bool) -> Self {
         Self {
-            biome,
             unit,
             building,
             resource,

@@ -30,7 +30,6 @@ pub fn route_selection(
         }
 
         let tile_content = TileContent::from_world(
-            true,
             world_maps
                 .units
                 .is_some(clicked_pos.x as usize, clicked_pos.y as usize),

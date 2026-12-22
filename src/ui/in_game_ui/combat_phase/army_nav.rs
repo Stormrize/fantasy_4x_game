@@ -136,7 +136,6 @@ fn tile_content_at(
     }
     let (x, y) = (pos.x as usize, pos.y as usize);
     TileContent::from_world(
-        true,
         units_map.is_some(x, y),
         buildings_map.is_some(x, y),
         resources_map.is_some(x, y),
