@@ -1,5 +1,5 @@
-use crate::game::events::action_messages::NewTile;
-use crate::game::game_logic_plugin::components::AlreadySelectedTile;
+use crate::world::components::AlreadySelectedTile;
+use crate::world::events::action_messages::NewTile;
 use bevy::prelude::{MessageReader, ResMut};
 
 pub fn new_tile_selection_system(

@@ -1,46 +1,31 @@
 use super::ai;
-use super::model::{CombatCommand, CombatOutcome, CombatPlayer, Combatant};
+use super::model::{CombatPlayer, Combatant};
 use super::simulation;
-use crate::app_state::AppState;
-use crate::world::components::{Id, PlayerType};
-use crate::world::game_configs::{GameLogicConfig, Player, Players};
+use crate::app::AppState;
+use crate::game::game_logic_plugin::action::action_systems::action_router;
+use crate::world::combat::CombatCommand;
+use crate::world::components::Id;
+use crate::world::events::action_messages::Action;
+use crate::world::game_configs::{GameLogicConfig, Players};
 use crate::world::game_resources::data::unit::{
     CombatBasicStats, CurrentHp, LevelAbilities, UnitLevel, UnitType,
 };
 use crate::world::game_resources::fog_map::FogMap;
 use crate::world::game_resources::unit_map::UnitsMap;
-use crate::world::turn_manager::TurnManager;
+use crate::world::turn_manager::{TurnManager, TurnPhase};
 use bevy::app::{App, Plugin, Update};
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::math::IVec2;
 use bevy::prelude::{
-    Commands, IntoScheduleConfigs, Message, MessageReader, OnEnter, Query, Res, ResMut, Resource,
-    in_state,
+    Commands, IntoScheduleConfigs, Message, MessageReader, MessageWriter, OnEnter, Query, Res,
+    ResMut, Resource, in_state,
 };
+use bevy::tasks::AsyncComputeTaskPool;
 use bevy::tasks::futures_lite::future;
-use bevy::tasks::{AsyncComputeTaskPool, Task};
 use std::collections::{HashMap, HashSet};
 
-/// State of the combat loop (SimulationTime).
-#[derive(Resource, Debug, Default)]
-pub struct CombatCycle {
-    pub phase: CombatPhase,
-}
-
-#[derive(Default, Debug)]
-pub enum CombatPhase {
-    /// No combat is running.
-    #[default]
-    Idle,
-    /// Combat was declared; the local player queues orders before the simulation.
-    PlayerPlanning,
-    /// Combat declared; the world snapshot must be collected and simulated.
-    Planning,
-    /// Bot AI is thinking and the simulation is computed in the background.
-    Resolving(Task<CombatOutcome>),
-}
-
-/// Orders queued by the local player during [`CombatPhase::PlayerPlanning`].
-/// The UI fills this resource; combat consumes and clears it.
+/// Orders queued by the local player during [`TurnPhase::CombatPlanning`].
+/// The UI fills this resource; the resolver consumes and clears it.
 #[derive(Resource, Default)]
 pub struct CombatOrders(pub Vec<CombatCommand>);
 
@@ -52,14 +37,16 @@ pub struct CombatPlugin;
 
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<CombatCycle>()
-            .init_resource::<CombatOrders>()
+        app.init_resource::<CombatOrders>()
             .add_message::<ResolveCombat>()
             .add_systems(OnEnter(AppState::InGameAssetLoading), reset_combat_state)
             .add_systems(
                 Update,
-                (request_resolution, begin_combat, poll_combat)
+                // `poll_combat` writes `Action::Attack` messages, so it must run
+                // before the router that applies them.
+                (begin_combat, poll_combat)
                     .chain()
+                    .before(action_router)
                     .run_if(in_state(AppState::InGameRenderer)),
             );
     }
@@ -67,25 +54,17 @@ impl Plugin for CombatPlugin {
 
 /// A fresh game must not inherit an unfinished combat or stale orders.
 fn reset_combat_state(mut commands: Commands) {
-    commands.insert_resource(CombatCycle::default());
     commands.insert_resource(CombatOrders::default());
 }
 
-/// The UI can only request a simulation while the player is still planning.
-fn request_resolution(mut cycle: ResMut<CombatCycle>, mut requests: MessageReader<ResolveCombat>) {
-    if requests.read().count() == 0 {
-        return;
-    }
-    if matches!(cycle.phase, CombatPhase::PlayerPlanning) {
-        cycle.phase = CombatPhase::Planning;
-        println!("[combat] simulation requested by the player");
-    }
-}
-
-/// Gathers combat units and starts planning + simulation in the background.
+/// When the player clicks "simulate", collect a snapshot and plan the round in
+/// the background (human orders + bot AI). The result is a flat list of
+/// commands in execution order, not final stats — those are applied by `affect`.
+#[allow(clippy::too_many_arguments)]
 fn begin_combat(
-    mut cycle: ResMut<CombatCycle>,
-    mut orders: ResMut<CombatOrders>,
+    mut resolve: MessageReader<ResolveCombat>,
+    mut turn_manager: ResMut<TurnManager>,
+    orders: Res<CombatOrders>,
     units_map: Res<UnitsMap>,
     fog_map: Res<FogMap>,
     combat_query: Query<(
@@ -99,36 +78,12 @@ fn begin_combat(
     players: Res<Players>,
     game_logic_config: Res<GameLogicConfig>,
 ) {
-    match cycle.phase {
-        CombatPhase::Planning => {}
-        CombatPhase::PlayerPlanning => {
-            // Never stall combat when there is nothing to command: the player
-            // needs at least one combat unit and at least one visible enemy.
-            let local_id = game_logic_config.player.id;
-            let size = units_map.size;
-            let mut has_own = false;
-            let mut has_enemy = false;
-            for (index, slot) in units_map.map.iter().enumerate() {
-                let Some(entity) = *slot else { continue };
-                let Ok((owner, ..)) = combat_query.get(entity) else {
-                    continue;
-                };
-                if *owner == local_id {
-                    has_own = true;
-                } else {
-                    let (row, col) = (index / size, index % size);
-                    if fog_map.debug_full_visibility || fog_map.is_general_visible_player(row, col)
-                    {
-                        has_enemy = true;
-                    }
-                }
-            }
-            if !has_own || !has_enemy {
-                cycle.phase = CombatPhase::Planning;
-            }
-            return;
-        }
-        _ => return,
+    // Consume the click so it does not re-trigger on the next frame.
+    if resolve.read().count() == 0 {
+        return;
+    }
+    if !turn_manager.phase.is_combat_planning() {
+        return;
     }
 
     let combatants = collect_combatants(&units_map, &combat_query);
@@ -144,8 +99,7 @@ fn begin_combat(
         &bot_ids,
         local_player_id,
     );
-
-    let human_commands = std::mem::take(&mut orders.0);
+    let human_commands = orders.0.clone();
 
     let task = AsyncComputeTaskPool::get().spawn(async move {
         plan_and_simulate(
@@ -157,53 +111,58 @@ fn begin_combat(
         )
     });
 
-    cycle.phase = CombatPhase::Resolving(task);
+    turn_manager.phase = TurnPhase::CombatResolving(task);
 }
 
-/// Applies the finished simulation and hands the turn back to the player.
+/// Applies the planned round by emitting regular `Action::Attack` messages.
+/// The router (and therefore `affect`) is the only code that changes stats.
 fn poll_combat(
-    mut cycle: ResMut<CombatCycle>,
-    mut orders: ResMut<CombatOrders>,
     mut turn_manager: ResMut<TurnManager>,
-    mut units_map: ResMut<UnitsMap>,
-    mut current_hp_query: Query<&mut CurrentHp>,
-    mut players: ResMut<Players>,
-    mut commands: Commands,
+    mut orders: ResMut<CombatOrders>,
+    mut actions: MessageWriter<Action>,
+    game_logic_config: Res<GameLogicConfig>,
 ) {
-    let CombatPhase::Resolving(task) = &mut cycle.phase else {
-        return;
-    };
-    let Some(outcome) = future::block_on(future::poll_once(task)) else {
-        return;
+    let plan = {
+        let tm = turn_manager.bypass_change_detection();
+        let TurnPhase::CombatResolving(task) = &mut tm.phase else {
+            return;
+        };
+        let Some(plan) = future::block_on(future::poll_once(task)) else {
+            return;
+        };
+        plan
     };
 
-    for line in &outcome.log {
-        println!("[combat] {line}");
+    for command in &plan {
+        actions.write(Action::Attack {
+            unit_pos: command.attacker_pos,
+            target_pos: command.target_pos,
+            skill_type: command.skill_type,
+        });
     }
 
-    apply_outcome(
-        outcome,
-        &mut units_map,
-        &mut current_hp_query,
-        &mut players,
-        &mut commands,
-    );
+    // World upkeep for every player runs after the attacks above. The router
+    // reads messages in order, so all `Attack`s are applied first.
+    actions.write(Action::UpdateWorld);
 
-    // Combat is over: return the turn to the starting (human) player.
-    turn_manager.current_player = Player::new(Id(turn_manager.starting_index), PlayerType::Human);
-    cycle.phase = CombatPhase::Idle;
+    // Combat is over: advance the turn cycle through the regular `EndTurn`
+    // action. `next_turn` maps the absent current player back to the starting
+    // (human) player.
+    actions.write(Action::EndTurn {
+        player: game_logic_config.player,
+    });
     orders.0.clear();
-    println!("Combat simulation resolved");
+    println!("Combat round resolved ({} commands)", plan.len());
 }
 
-/// Bots prepare their commands and resolve the round.
+/// Bots prepare their commands, then the round is ordered into a flat plan.
 fn plan_and_simulate(
     combatants: Vec<Combatant>,
     players: Vec<CombatPlayer>,
     bot_ids: Vec<Id>,
     human_commands: Vec<CombatCommand>,
     visible_enemies: HashMap<Id, HashSet<IVec2>>,
-) -> CombatOutcome {
+) -> Vec<CombatCommand> {
     let mut commands = human_commands;
 
     for bot_id in bot_ids {
@@ -226,7 +185,7 @@ fn plan_and_simulate(
         commands.extend(ai::plan_combat(&own, &enemies, mana));
     }
 
-    simulation::simulate(combatants, players, &commands)
+    simulation::simulate(&combatants, &commands)
 }
 
 fn collect_combatants(
@@ -250,7 +209,7 @@ fn collect_combatants(
         else {
             continue;
         };
-        let pos = bevy::math::IVec2::new((index / size) as i32, (index % size) as i32);
+        let pos = IVec2::new((index / size) as i32, (index % size) as i32);
         let mut unit = Combatant::new(
             *owner,
             pos,
@@ -261,6 +220,10 @@ fn collect_combatants(
         );
         unit.max_health = basic_stats.health;
         unit.health = current_hp.0.min(unit.max_health);
+        // Bot planning should not pick a skill that is still cooling down.
+        for (state, ability) in unit.abilities.iter_mut().zip(abilities.0.iter()) {
+            state.current_cooldown = ability.cool_down_turns;
+        }
         combatants.push(unit);
     }
 
@@ -316,43 +279,4 @@ fn collect_visible_enemies(
     }
 
     visible
-}
-
-fn apply_outcome(
-    outcome: CombatOutcome,
-    units_map: &mut UnitsMap,
-    current_hp_query: &mut Query<&mut CurrentHp>,
-    players: &mut Players,
-    commands: &mut Commands,
-) {
-    let size = units_map.size;
-    let health_map: HashMap<(i32, i32), u16> = outcome
-        .combatants
-        .iter()
-        .map(|c| ((c.pos.x, c.pos.y), c.health))
-        .collect();
-
-    let mut updates = Vec::new();
-    for (index, slot) in units_map.map.iter().enumerate() {
-        let Some(entity) = *slot else { continue };
-        let pos = ((index / size) as i32, (index % size) as i32);
-        if let Some(&health) = health_map.get(&pos) {
-            updates.push((index, entity, health));
-        }
-    }
-
-    for (index, entity, health) in updates {
-        if health == 0 {
-            units_map.set(index / size, index % size, None);
-            commands.entity(entity).despawn();
-        } else if let Ok(mut current_hp) = current_hp_query.get_mut(entity) {
-            current_hp.0 = health;
-        }
-    }
-
-    for player in outcome.players {
-        if let Some(data) = players.0.iter_mut().find(|p| p.id == player.id) {
-            data.current_mana = player.mana;
-        }
-    }
 }

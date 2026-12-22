@@ -1,5 +1,5 @@
-use crate::game::events::action_messages::{Action, WorldView};
-use crate::game::game_logic_plugin::components::{AlreadySelectedTile, TileLayer};
+use crate::world::components::{AlreadySelectedTile, TileLayer};
+use crate::world::events::action_messages::{Action, WorldView};
 use crate::world::game_configs::GameLogicConfig;
 use bevy::ecs::message::MessageWriter;
 use bevy::prelude::KeyCode::{AltLeft, Digit1, Digit2, KeyB, KeyP, KeyQ, KeyR, KeyU, KeyX, Space};
@@ -91,8 +91,10 @@ pub fn route_keyboard_actions(
                 println!("send info unit");
             } else if b_pressed {
                 actions.write(Action::Build {
-                    entity_pos: already_selected_tile.pos.unwrap(),
-                    building_type: None,
+                    builder_pos: already_selected_tile.pos.unwrap(),
+                    building_pos: already_selected_tile.pos.unwrap(),
+                    building_type:
+                        crate::world::game_resources::data::building::BuildingType::ResearchCenter,
                 });
                 println!("send build");
             } else if p_pressed {

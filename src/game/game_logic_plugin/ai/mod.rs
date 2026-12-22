@@ -3,67 +3,42 @@ pub mod perception;
 pub mod planning;
 pub mod profile;
 
-use crate::app_state::AppState;
-use crate::game::events::action_messages::{Action, EndTurn};
+use crate::app::AppState;
 use crate::game::game_logic_plugin::action::action_systems::action_router;
-use crate::game::game_logic_plugin::action::action_systems::end_turn::end_turn;
 use crate::game::game_logic_plugin::ai::memory::{BotMemories, BotMemory};
 use crate::game::game_logic_plugin::ai::perception::build_snapshot;
 use crate::game::game_logic_plugin::ai::planning::plan_bot_turn;
 use crate::game::game_logic_plugin::ai::profile::AiProfile;
 use crate::world::components::{AiDifficulty, Id};
-use crate::world::game_configs::{GameLogicConfig, Player, Players};
+use crate::world::events::action_messages::Action;
+use crate::world::game_configs::{GameLogicConfig, Players};
 use crate::world::game_resources::WorldMaps;
 use crate::world::game_resources::data::building::{BuildingLevel, BuildingType};
 use crate::world::game_resources::data::unit::{
     HelperBasicStats, MovementPoints, UnitLevel, UnitType,
 };
+use crate::world::turn_manager::{TurnManager, TurnPhase};
 use bevy::app::{App, Plugin, Update};
-use bevy::prelude::{IntoScheduleConfigs, MessageWriter, Query, Res, ResMut, Resource, in_state};
+use bevy::ecs::change_detection::DetectChangesMut;
+use bevy::prelude::{IntoScheduleConfigs, MessageWriter, Query, Res, ResMut, in_state};
+use bevy::tasks::AsyncComputeTaskPool;
 use bevy::tasks::futures_lite::future;
-use bevy::tasks::{AsyncComputeTaskPool, Task};
-
-/// Active bot turn. Inserted by `end_turn` when entering `TriggerBotAI`
-/// and removed once the plan has been executed.
-pub struct ActiveBotTurn {
-    pub player: Player,
-    pub phase: AiPhase,
-}
-
-/// Result of bot turn planning.
-#[derive(Debug, Default)]
-pub struct BotTurnPlan {
-    pub actions: Vec<Action>,
-}
-
-pub enum AiPhase {
-    /// The world is not inspected yet; the plan has not started.
-    Planning,
-    /// The plan is being computed in a background task and polled by the system.
-    Executing(Task<BotTurnPlan>),
-}
-
-/// Resource wrapper for `Option<ActiveBotTurn>` (`Option` itself is not a Resource).
-#[derive(Resource, Default)]
-pub struct ActiveBotTurnState(pub Option<ActiveBotTurn>);
 
 pub struct AiPlugin;
 
 impl Plugin for AiPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<BotMemories>()
-            .init_resource::<ActiveBotTurnState>()
-            .add_systems(
-                Update,
-                (
-                    start_bot_turn,
-                    // The executor writes messages before the action handlers so
-                    // bot actions are applied in the same frame.
-                    execute_bot_turn.before(action_router).before(end_turn),
-                )
-                    .chain()
-                    .run_if(in_state(AppState::InGameRenderer)),
-            );
+        app.init_resource::<BotMemories>().add_systems(
+            Update,
+            (
+                start_bot_turn,
+                // The executor writes messages before the action handlers so
+                // bot actions are applied in the same frame.
+                execute_bot_turn.before(action_router),
+            )
+                .chain()
+                .run_if(in_state(AppState::InGameRenderer)),
+        );
     }
 }
 
@@ -72,7 +47,7 @@ impl Plugin for AiPlugin {
 /// plus memory).
 #[allow(clippy::too_many_arguments)]
 fn start_bot_turn(
-    mut active_bot_turn: ResMut<ActiveBotTurnState>,
+    mut turn_manager: ResMut<TurnManager>,
     world_maps: WorldMaps,
     buildings_query: Query<(&Id, &BuildingType, &BuildingLevel)>,
     units_query: Query<(&Id, &UnitType)>,
@@ -82,14 +57,14 @@ fn start_bot_turn(
     game_logic_config: Res<GameLogicConfig>,
     mut memories: ResMut<BotMemories>,
 ) {
-    let Some(state) = active_bot_turn.0.as_mut() else {
-        return;
-    };
-    if !matches!(state.phase, AiPhase::Planning) {
+    if !matches!(turn_manager.phase, TurnPhase::BotPending) {
         return;
     }
 
-    let bot_id = state.player.id;
+    let Some(current_player) = turn_manager.current_player else {
+        return;
+    };
+    let bot_id = current_player.id;
     let profile = AiProfile::from_difficulty(
         game_logic_config
             .ai_difficulty
@@ -121,77 +96,35 @@ fn start_bot_turn(
     );
 
     let task = AsyncComputeTaskPool::get().spawn(async move { plan_bot_turn(snapshot, profile) });
-    state.phase = AiPhase::Executing(task);
+    turn_manager.phase = TurnPhase::BotPlanning(task);
 }
 
 /// Once the plan is ready, turns it into regular game messages — the bot acts
 /// through the same interface as a human player and goes through the same rules.
-fn execute_bot_turn(
-    mut active_bot_turn: ResMut<ActiveBotTurnState>,
-    mut actions: MessageWriter<Action>,
-    mut end_turn: MessageWriter<EndTurn>,
-) {
-    let Some(state) = active_bot_turn.0.as_mut() else {
-        return;
+fn execute_bot_turn(mut turn_manager: ResMut<TurnManager>, mut actions: MessageWriter<Action>) {
+    let plan = {
+        let tm = turn_manager.bypass_change_detection();
+        let TurnPhase::BotPlanning(task) = &mut tm.phase else {
+            return;
+        };
+        let Some(plan) = future::block_on(future::poll_once(task)) else {
+            return;
+        };
+        plan
     };
-    let AiPhase::Executing(task) = &mut state.phase else {
+
+    let Some(player) = turn_manager.current_player else {
         return;
     };
 
-    let Some(mut plan) = future::block_on(future::poll_once(task)) else {
-        return;
-    };
-
-    for action in plan.actions.drain(..) {
-        match action {
-            Action::Move {
-                unit_pos,
-                target_pos,
-            } => {
-                actions.write(Action::Move {
-                    unit_pos,
-                    target_pos,
-                });
-            }
-            Action::Gather { resource_pos } => {
-                actions.write(Action::Gather { resource_pos });
-            }
-            Action::Build {
-                entity_pos,
-                building_type,
-            } => {
-                actions.write(Action::Build {
-                    entity_pos,
-                    building_type,
-                });
-            }
-            Action::SpawnUnit {
-                city_pos,
-                unit_type,
-            } => {
-                actions.write(Action::SpawnUnit {
-                    city_pos,
-                    unit_type,
-                });
-            }
-            Action::Upgrade { entity_pos, layer } => {
-                actions.write(Action::Upgrade { entity_pos, layer });
-            }
-            Action::RevealMap {
-                center,
-                full,
-                reveal_source,
-            } => {
-                actions.write(Action::RevealMap {
-                    center,
-                    full,
-                    reveal_source,
-                });
-            }
-            _ => {}
-        }
+    // Every action goes through the router, so bots and players share one
+    // validation/application path.
+    for action in plan.actions {
+        actions.write(action);
     }
 
-    end_turn.write(EndTurn(state.player));
-    active_bot_turn.0 = None;
+    // Return control to the player phase so the queued `EndTurn` below is
+    // accepted. Bot actions were written first and are applied before it.
+    turn_manager.phase = TurnPhase::Player;
+    actions.write(Action::EndTurn { player });
 }

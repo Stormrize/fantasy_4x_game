@@ -1,18 +1,19 @@
-use super::model::{CombatCommand, Combatant};
+use super::model::Combatant;
+use crate::world::combat::CombatCommand;
 use crate::world::components::Mana;
 use crate::world::game_resources::data::buffs_and_debuffs::{Buff, Debuff};
 use bevy::math::IVec2;
 
 fn distance(a: IVec2, b: IVec2) -> u16 {
-    (a.x - b.x).unsigned_abs().max((a.y - b.y).unsigned_abs()) as u16
+    crate::world::hex::distance(a, b)
 }
 
-/// Боевой ИИ: жадный выбор команд для своих юнитов.
+/// Combat AI: greedy command selection for friendly units.
 ///
-/// Работает на фоне (`AsyncComputeTaskPool`), пока игрок готовит атаки.
-/// Пока это жадная эвристика с оценкой действия; в дальнейшем можно
-/// расширить до перебора «мои команды × вероятные команды врага» + оценка
-/// позиции через `simulate`.
+/// Runs in the background (`AsyncComputeTaskPool`) while the player prepares attacks.
+/// Currently a greedy heuristic with action evaluation; later it can
+/// be extended to enumerate "my commands × likely enemy commands" + position
+/// evaluation via `simulate`.
 pub fn plan_combat(own: &[Combatant], enemies: &[Combatant], mut mana: Mana) -> Vec<CombatCommand> {
     let mut commands = Vec::new();
 
@@ -32,7 +33,7 @@ pub fn plan_combat(own: &[Combatant], enemies: &[Combatant], mut mana: Mana) -> 
     commands
 }
 
-/// Лучшее действие одного юнита: (команда, стоимость маны).
+/// Best action for one unit: (command, mana cost).
 fn best_action(
     unit: &Combatant,
     own: &[Combatant],
@@ -49,7 +50,7 @@ fn best_action(
         }
     };
 
-    // Базовая атака (без маны).
+    // Basic attack (no mana).
     for enemy in enemies {
         if !enemy.is_alive() || distance(unit.pos, enemy.pos) > unit.base.range {
             continue;
@@ -67,7 +68,7 @@ fn best_action(
         );
     }
 
-    // Способности.
+    // Abilities.
     for index in 0..unit.available_abilities() {
         let state = &unit.abilities[index];
         if state.current_cooldown > 0 || mana < state.ability.mana_amount_needs {
@@ -100,7 +101,7 @@ fn best_action(
                 );
             }
         } else {
-            // Способность без урона — хил/бафф. Выбираем цель по эффекту.
+            // Non-damage ability — heal/buff. Pick the target by effect.
             for buff in &state.ability.buffs.0 {
                 let (target, value) = buff_target(unit, own, state.ability.range as u16, buff);
                 if let Some(target) = target {
@@ -121,7 +122,7 @@ fn best_action(
     best.map(|(_, command, cost)| (command, cost))
 }
 
-/// Бонус за добивание цели: предпочитаем убивать раненых.
+/// Bonus for finishing off a target: prefer killing wounded units.
 fn kill_bonus(enemy: &Combatant, damage: u16) -> f32 {
     if damage >= enemy.health {
         enemy.health as f32 * 2.0
@@ -130,7 +131,7 @@ fn kill_bonus(enemy: &Combatant, damage: u16) -> f32 {
     }
 }
 
-/// Цель для баффа/хила и ценность применения.
+/// Target for buff/heal and application value.
 fn buff_target(
     unit: &Combatant,
     own: &[Combatant],
@@ -148,7 +149,7 @@ fn buff_target(
                 (*health).min(missing) as f32 * 1.5
             }
             Buff::DamageBuff { damage, .. } => {
-                // Бафф атаки ценнее на дамагерах.
+                // Attack buff is more valuable on damage dealers.
                 let type_weight = if matches!(
                     ally.unit_type,
                     crate::world::game_resources::data::unit::UnitType::DamageDealer
@@ -160,7 +161,7 @@ fn buff_target(
                 *damage as f32 * type_weight
             }
             Buff::DefenseBuff { defense, .. } => {
-                // Защита ценнее на раненых танках.
+                // Defense is more valuable on wounded tanks.
                 let low_hp = (ally.health as f32) / (ally.max_health.max(1) as f32) < 0.5;
                 *defense as f32 * if low_hp { 1.5 } else { 1.0 }
             }

@@ -4,7 +4,7 @@ use crate::world::game_resources::data::unit::{
 };
 use bevy::math::IVec2;
 
-/// Снимок боевого юнита для симуляции (независим от ECS).
+/// Combat unit snapshot for the simulation (independent of ECS).
 #[derive(Debug, Clone)]
 pub struct Combatant {
     pub owner: Id,
@@ -14,10 +14,10 @@ pub struct Combatant {
     pub base: CombatBasicStats,
     pub max_health: u16,
     pub health: u16,
-    /// Модификаторы статов от баффов/дебаффов (действуют в течение раунда).
+    /// Stat modifiers from buffs/debuffs (active for the duration of a round).
     pub attack_mod: i32,
     pub defense_mod: i32,
-    /// Способности с текущими кулдаунами.
+    /// Abilities with current cooldowns.
     pub abilities: Vec<AbilityState>,
 }
 
@@ -70,33 +70,15 @@ impl Combatant {
         self.health > 0
     }
 
-    /// Сколько способностей доступно на текущем уровне (по одной за уровень).
+    /// How many abilities are available at the current level (one per level).
     pub fn available_abilities(&self) -> usize {
         (self.level as usize + 1).min(self.abilities.len())
     }
 }
 
-/// Боевая команда: юнит на `attacker_pos` действует по `target_pos`.
-#[derive(Debug, Clone, Copy)]
-pub struct CombatCommand {
-    pub attacker_pos: IVec2,
-    pub target_pos: IVec2,
-    /// `0` — базовая атака, `1..=N` — способность.
-    pub skill_type: u8,
-}
-
-/// Глобальная мана игрока.
+/// Player's global mana.
 #[derive(Debug, Clone, Copy)]
 pub struct CombatPlayer {
     pub id: Id,
     pub mana: Mana,
-}
-
-/// Результат применения команд.
-#[derive(Debug, Clone)]
-pub struct CombatOutcome {
-    pub combatants: Vec<Combatant>,
-    pub players: Vec<CombatPlayer>,
-    /// Лог действий (для отладки и проверки порядка).
-    pub log: Vec<String>,
 }

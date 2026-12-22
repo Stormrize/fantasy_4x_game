@@ -1,5 +1,5 @@
-use crate::game::events::action_messages::Clear;
-use crate::game::game_logic_plugin::components::AlreadySelectedTile;
+use crate::world::components::AlreadySelectedTile;
+use crate::world::events::action_messages::Clear;
 use bevy::prelude::{MessageReader, ResMut};
 
 pub fn clear_selection_system(

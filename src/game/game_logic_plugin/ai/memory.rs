@@ -36,8 +36,8 @@ pub struct BotMemory {
     pub turn: u64,
     /// Tiles the bot has ever explored.
     pub explored: HashSet<usize>,
-    /// Remembered terrain (valid for explored tiles).
-    pub biome: HashMap<usize, BiomeType>,
+    /// Remembered terrain (valid for explored tiles). `None` means water.
+    pub biome: HashMap<usize, Option<BiomeType>>,
     /// Remembered common resources (may have been gathered by someone else;
     /// checked again on sight).
     pub resources: HashMap<usize, CommonKind>,

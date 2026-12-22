@@ -1,18 +1,19 @@
-use crate::game::events::action_messages::{Action, RevealSource};
 use crate::game::game_logic_plugin::action::rules::movement::{
     UNREACHABLE, movement_field, neighbors, nominal_field,
 };
-use crate::game::game_logic_plugin::ai::BotTurnPlan;
+use crate::game::game_logic_plugin::action::rules::spawn_rules::spawn_level;
 use crate::game::game_logic_plugin::ai::perception::{
     OwnBuilding, OwnCombatUnit, OwnHelper, WorldSnapshot,
 };
 use crate::game::game_logic_plugin::ai::profile::AiProfile;
-use crate::game::game_logic_plugin::components::TileLayer;
+use crate::world::ai::BotTurnPlan;
 use crate::world::components::Gold;
+use crate::world::components::TileLayer;
+use crate::world::events::action_messages::{Action, RevealSource};
 use crate::world::game_resources::data::biome::BiomeType;
 use crate::world::game_resources::data::building::{BuildingData, BuildingLevel, BuildingType};
 use crate::world::game_resources::data::resource::{CommonKind, RareKind};
-use crate::world::game_resources::data::unit::{HELPER, UnitType};
+use crate::world::game_resources::data::unit::{HELPER, UnitLevel, UnitType};
 use bevy::math::IVec2;
 use bevy::tasks::ComputeTaskPool;
 use std::cmp::Ordering;
@@ -106,7 +107,7 @@ pub fn plan_bot_turn(snapshot: WorldSnapshot, profile: AiProfile) -> BotTurnPlan
         .filter(|b| {
             matches!(
                 b.building_type,
-                BuildingType::Capital | BuildingType::CapturedCity | BuildingType::SpawningBuilding
+                BuildingType::Capital | BuildingType::CapturedCity | BuildingType::RallyPoint
             )
         })
         .map(|b| b.pos)
@@ -135,19 +136,22 @@ pub fn plan_bot_turn(snapshot: WorldSnapshot, profile: AiProfile) -> BotTurnPlan
         hires_left -= 1;
     }
 
-    // 1.5 Hire combat units if a spawning building is available.
-    let spawning_building = snapshot
+    // 1.5 Hire combat units if a rally point is available.
+    let rally_point = snapshot
         .own_buildings
         .iter()
-        .find(|b| b.building_type == BuildingType::SpawningBuilding)
-        .map(|b| b.pos);
-    if let Some(spawn_pos) = spawning_building {
+        .find(|b| b.building_type == BuildingType::RallyPoint)
+        .copied();
+    if let Some(building) = rally_point {
+        let spawn_pos = building.pos;
+        let level =
+            spawn_level(BuildingType::RallyPoint, building.level).unwrap_or(UnitLevel::Beginner);
         for _ in 0..profile.max_combat_hires_per_turn {
             if snapshot.own_combat_units.len() >= profile.max_combat_units {
                 break;
             }
             let unit_type = choose_combat_unit_type(&snapshot.own_combat_units);
-            let cost = snapshot.combat_unit_costs[unit_type.index()] as i32;
+            let cost = snapshot.combat_unit_costs[level as usize][unit_type.index()] as i32;
             if cost == 0 || gold < cost + profile.gold_reserve as i32 {
                 break;
             }
@@ -249,7 +253,7 @@ pub fn plan_bot_turn(snapshot: WorldSnapshot, profile: AiProfile) -> BotTurnPlan
     let mut claimed: HashSet<(i32, i32)> = HashSet::new();
     for (_, _, actions) in ranked {
         let build_cost = actions.iter().find_map(|action| match action {
-            Action::Build { building_type, .. } => BuildingData::from_type(building_type.unwrap())
+            Action::Build { building_type, .. } => BuildingData::from_type(*building_type)
                 .map(|data| data.stats(BuildingLevel::Standard).upgrade_cost()),
             _ => None,
         });
@@ -262,7 +266,7 @@ pub fn plan_bot_turn(snapshot: WorldSnapshot, profile: AiProfile) -> BotTurnPlan
         let claim = match actions.first() {
             Some(Action::Move { unit_pos, .. }) => (unit_pos.x, unit_pos.y),
             Some(Action::Gather { resource_pos, .. }) => (resource_pos.x, resource_pos.y),
-            Some(Action::Build { entity_pos, .. }) => (entity_pos.x, entity_pos.y),
+            Some(Action::Build { building_pos, .. }) => (building_pos.x, building_pos.y),
             _ => continue,
         };
         if claimed.contains(&claim) {
@@ -340,7 +344,7 @@ fn compute_build_sites(snapshot: &WorldSnapshot, needs: &Needs) -> Vec<BuildSite
     let has_spawning = snapshot
         .own_buildings
         .iter()
-        .any(|b| b.building_type == BuildingType::SpawningBuilding);
+        .any(|b| b.building_type == BuildingType::RallyPoint);
 
     let mut sites = Vec::new();
     for row in 0..size {
@@ -356,15 +360,15 @@ fn compute_build_sites(snapshot: &WorldSnapshot, needs: &Needs) -> Vec<BuildSite
             }
 
             let building_type = match snapshot.biome[index] {
-                BiomeType::SmallBiome => {
+                Some(BiomeType::SmallBiome) => {
                     if want_science {
                         BuildingType::ResearchCenter
                     } else {
                         BuildingType::House
                     }
                 }
-                BiomeType::MediumBiome => BuildingType::MediumBuilding,
-                BiomeType::LargeBiome => BuildingType::LargeBuilding,
+                Some(BiomeType::MediumBiome) => BuildingType::MediumBuilding,
+                Some(BiomeType::LargeBiome) => BuildingType::LargeBuilding,
                 _ => continue,
             };
 
@@ -402,11 +406,11 @@ fn compute_build_sites(snapshot: &WorldSnapshot, needs: &Needs) -> Vec<BuildSite
                 score,
             });
 
-            // Spawning building — build exactly one, on any passable biome.
+            // Rally point — build exactly one, on any passable biome.
             if !has_spawning {
                 sites.push(BuildSite {
                     pos: IVec2::new(row as i32, col as i32),
-                    building_type: BuildingType::SpawningBuilding,
+                    building_type: BuildingType::RallyPoint,
                     score: 7.0 + own_neighbors as f32 * 0.8,
                 });
             }
@@ -494,8 +498,9 @@ fn choose_helper_actions(
                     best = Some((
                         site.score,
                         vec![Action::Build {
-                            entity_pos: site.pos,
-                            building_type: Some(site.building_type),
+                            builder_pos: helper.pos,
+                            building_pos: site.pos,
+                            building_type: site.building_type,
                         }],
                     ));
                 }
@@ -559,8 +564,9 @@ fn choose_helper_actions(
             let score = site.score / (distance as f32 + 1.0);
             let actions = if distance == 0 {
                 vec![Action::Build {
-                    entity_pos: site.pos,
-                    building_type: Some(site.building_type),
+                    builder_pos: helper.pos,
+                    building_pos: site.pos,
+                    building_type: site.building_type,
                 }]
             } else {
                 vec![
@@ -569,8 +575,9 @@ fn choose_helper_actions(
                         target_pos: site.pos,
                     },
                     Action::Build {
-                        entity_pos: site.pos,
-                        building_type: Some(site.building_type),
+                        builder_pos: site.pos,
+                        building_pos: site.pos,
+                        building_type: site.building_type,
                     },
                 ]
             };
@@ -656,27 +663,17 @@ fn choose_helper_actions(
     best
 }
 
-/// How many unknown tiles around a point (within `radius`) would be revealed.
+/// How many unknown tiles around a point (within `radius` hex steps) would be revealed.
 fn estimate_reveal(
     explored: &[bool],
     size: usize,
     (row, col): (usize, usize),
     radius: isize,
 ) -> u32 {
-    let mut count = 0;
-    for dr in -radius..=radius {
-        for dc in -radius..=radius {
-            let r = row as isize + dr;
-            let c = col as isize + dc;
-            if r < 0 || c < 0 || r as usize >= size || c as usize >= size {
-                continue;
-            }
-            if !explored[(r as usize) * size + (c as usize)] {
-                count += 1;
-            }
-        }
-    }
-    count
+    crate::world::hex::within_radius(row as i32, col as i32, radius as i32)
+        .filter(|&(r, c)| r >= 0 && c >= 0 && (r as usize) < size && (c as usize) < size)
+        .filter(|&(r, c)| !explored[r as usize * size + c as usize])
+        .count() as u32
 }
 
 /// Best spot for a map reveal scroll: the frontier tile with the most unknown
@@ -707,12 +704,19 @@ fn pick_reveal_center(
 
 fn upgrade_cost(building: &OwnBuilding) -> Option<Gold> {
     let data = BuildingData::from_type(building.building_type)?;
+    if !data.upgradable() {
+        return None;
+    }
+    building.level.next()?;
     Some(data.stats(building.level).upgrade_cost())
 }
 
 /// (upgrade cost, income gain value under the current needs)
 fn upgrade_value(building: &OwnBuilding, needs: &Needs) -> Option<(Gold, f32)> {
     let data = BuildingData::from_type(building.building_type)?;
+    if !data.upgradable() {
+        return None;
+    }
     let current = data.stats(building.level);
     let next_level = building.level.next()?;
     let next = data.stats(next_level);
@@ -772,7 +776,7 @@ mod tests {
             id: Id(1),
             size,
             cost: vec![1u8; size * size],
-            biome: vec![BiomeType::SmallBiome; size * size],
+            biome: vec![Some(BiomeType::SmallBiome); size * size],
             explored: vec![true; size * size],
             visible_now: vec![true; size * size],
             known_resources: vec![None; size * size],
@@ -786,7 +790,7 @@ mod tests {
                 level: BuildingLevel::Standard,
             }],
             own_combat_units: vec![],
-            combat_unit_costs: [0; 3],
+            combat_unit_costs: [[0; 3]; 3],
             reveal_scrolls: 0,
             gold,
             food: 20,
@@ -895,7 +899,7 @@ mod tests {
                 snap.explored[index] = known;
                 if !known {
                     snap.cost[index] = 0;
-                    snap.biome[index] = BiomeType::Water;
+                    snap.biome[index] = None;
                 }
             }
         }
@@ -944,7 +948,7 @@ mod tests {
                 snap.explored[index] = known;
                 if !known {
                     snap.cost[index] = 0;
-                    snap.biome[index] = BiomeType::Water;
+                    snap.biome[index] = None;
                 }
             }
         }

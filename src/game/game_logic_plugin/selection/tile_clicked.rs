@@ -5,7 +5,7 @@ use bevy::prelude::*;
 use bevy::prelude::{MouseButton, Res};
 
 use crate::game::camera_plugin::camera::MainCamera;
-use crate::game::events::action_messages::TileClickedEvent;
+use crate::world::events::action_messages::TileClickedEvent;
 use crate::world::game_configs::RenderConfig;
 use crate::world::hex;
 

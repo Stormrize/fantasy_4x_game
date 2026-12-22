@@ -52,7 +52,7 @@ pub struct WorldSnapshot {
     /// Movement cost over known terrain (0 means water/unknown).
     pub cost: Vec<u8>,
     /// Biome of known tiles (used for building placement).
-    pub biome: Vec<BiomeType>,
+    pub biome: Vec<Option<BiomeType>>,
     /// Tile has been explored at some point (now or in the past).
     pub explored: Vec<bool>,
     /// Tile is currently fully visible (units and buildings are visible).
@@ -61,7 +61,7 @@ pub struct WorldSnapshot {
     /// attacked).
     pub known_resources: Vec<Option<CommonKind>>,
     pub known_rare: Vec<Option<RareKind>>,
-    /// Known buildings (including own and neutral ones).
+    /// Known buildings (including own, neutral and hostile ones).
     pub known_buildings: Vec<Option<SeenBuilding>>,
     /// Enemy units: currently visible or recently remembered.
     pub known_enemy_units: Vec<Option<(Id, UnitType)>>,
@@ -69,8 +69,9 @@ pub struct WorldSnapshot {
     pub own_buildings: Vec<OwnBuilding>,
     /// Own combat units.
     pub own_combat_units: Vec<OwnCombatUnit>,
-    /// Cost of hiring own race's combat units by `UnitType::index()`.
-    pub combat_unit_costs: [Gold; 3],
+    /// Cost of hiring own race's combat units, indexed by [`UnitLevel`] and
+    /// then `UnitType::index()`.
+    pub combat_unit_costs: [[Gold; 3]; 3],
     /// Map reveal scrolls in the inventory.
     pub reveal_scrolls: u32,
     pub gold: Gold,
@@ -112,7 +113,7 @@ pub fn build_snapshot<'w, 's>(
     // 2. Build snapshot arrays: currently visible data comes from the live
     //    maps, everything else from memory.
     let mut cost = vec![0u8; n];
-    let mut biome = vec![BiomeType::Water; n];
+    let mut biome = vec![None; n];
     let mut explored = vec![false; n];
     let mut visible_now = vec![false; n];
     let mut known_resources = vec![None; n];
@@ -257,19 +258,26 @@ pub fn build_snapshot<'w, 's>(
         })
         .unwrap_or(0);
 
-    // Cost of hiring own race's combat units (by `UnitType::index()`).
+    // Cost of hiring own race's combat units, by level and `UnitType::index()`.
     let combat_unit_costs = player
         .and_then(|p| game_logic_config.units_data.get(&p.player_race))
         .map(|units_data| {
-            let mut costs = [0u16; 3];
-            for (index, data) in units_data.0.iter().enumerate() {
-                if index < 3 {
-                    costs[index] = data.level_economy.0[0].new_level_cost;
+            let levels = [UnitLevel::Beginner, UnitLevel::Master, UnitLevel::Holy];
+            let mut costs = [[0u16; 3]; 3];
+            for (level_index, level) in levels.into_iter().enumerate() {
+                for (index, data) in units_data.0.iter().enumerate() {
+                    if index < 3 {
+                        costs[level_index][index] = data
+                            .level_economy
+                            .level_cost(level)
+                            .map(|cost| cost.new_level_cost)
+                            .unwrap_or(0);
+                    }
                 }
             }
             costs
         })
-        .unwrap_or([0u16; 3]);
+        .unwrap_or([[0u16; 3]; 3]);
 
     WorldSnapshot {
         id: bot_id,
