@@ -1,5 +1,4 @@
 mod camera_plugin;
-pub(crate) mod events;
 pub(crate) mod game_logic_plugin;
 mod renderer;
 

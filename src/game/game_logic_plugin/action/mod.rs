@@ -1,4 +1,4 @@
-use crate::app_state::AppState;
+use crate::app::AppState;
 use crate::game::game_logic_plugin::action::action_systems::action_router;
 use crate::game::game_logic_plugin::action::keyboard_router::route_keyboard_actions;
 use crate::game::game_logic_plugin::action::rules::move_rules::{
