@@ -1,41 +1,16 @@
-use crate::utils_debug::loading_utils::all_values_loaded;
+use crate::io::loading_utils::all_values_loaded;
+use crate::world::ui_and_graphic_resources::localization::{Language, Localization};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::reflect::TypePath;
 use bevy_common_assets::ron::RonAssetPlugin;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
-// localization
-#[derive(Resource, Debug, Clone, Default)]
-pub struct Localization {
-    pub languages: HashMap<Language, HashMap<String, String>>,
-}
-
-impl Localization {
-    pub fn get<'a>(&'a self, key: &'a str, language: Language) -> &'a str {
-        self.languages
-            .get(&language)
-            .and_then(|map| map.get(key))
-            .map(String::as_str)
-            .unwrap_or(key)
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum Language {
-    #[default]
-    En,
-    Ru,
-    De,
-}
-
-impl Language {
-    pub(super) fn localization_path(self) -> &'static str {
-        match self {
-            Language::En => "locales/en/main.ron",
-            Language::Ru => "locales/ru/main.ron",
-            Language::De => "locales/de/main.ron",
-        }
+fn localization_path(language: Language) -> &'static str {
+    match language {
+        Language::En => "locales/en/main.ron",
+        Language::Ru => "locales/ru/main.ron",
+        Language::De => "locales/de/main.ron",
     }
 }
 
@@ -50,7 +25,7 @@ struct LocalizationHandles(HashMap<Language, Handle<RawLocalization>>);
 fn start_loading_localization(asset_server: Res<AssetServer>, mut commands: Commands) {
     let mut handles = HashMap::new();
     for lang in [Language::En, Language::Ru, Language::De] {
-        let handle: Handle<RawLocalization> = asset_server.load(lang.localization_path());
+        let handle: Handle<RawLocalization> = asset_server.load(localization_path(lang));
         handles.insert(lang, handle);
     }
     commands.insert_resource(LocalizationHandles(handles));

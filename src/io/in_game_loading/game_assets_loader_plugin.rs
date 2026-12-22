@@ -1,4 +1,3 @@
-use bevy::asset::LoadState;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::{
     App, AppExtStates, Asset, AssetServer, Assets, Color, Commands, Handle, IntoScheduleConfigs,
@@ -8,10 +7,13 @@ use bevy::prelude::{
 use bevy_common_assets::ron::RonAssetPlugin;
 use serde::Deserialize;
 
-use crate::utils_debug::loading_utils::{all_data_loaded, load_raw_game_assets};
+use crate::io::loading_utils::{all_data_loaded, all_handles_loaded};
 use crate::world::game_configs::{ConfigType, UiConfig};
 use crate::world::game_resources::data::visual_race_data::RaceAssets;
-use crate::world::{components::PlayerRace, game_configs::GameModeConfig};
+use crate::world::{
+    components::{Id, PlayerRace},
+    game_configs::GameModeConfig,
+};
 
 // raw race assets
 #[derive(Asset, TypePath, Deserialize, Debug, Clone)]
@@ -50,6 +52,25 @@ struct RawRacesAssetsData(pub Vec<(PlayerRace, Handle<RawRaceAssets>)>);
 // registry
 #[derive(Resource, Default, Debug)]
 pub struct RacesAssetsRegistry(pub HashMap<PlayerRace, RaceAssets>);
+
+fn load_raw_game_assets(
+    races: &[(Id, PlayerRace)],
+    races_ui_registry: &UiConfig,
+    asset_server: &AssetServer,
+    vec: &mut Vec<(PlayerRace, Handle<RawRaceAssets>)>,
+) {
+    for race in races {
+        // The same race can appear several times (e.g. many barbarian players
+        // share `PlayerRace("Barbarian")`), but each race asset must only be
+        // loaded and later removed from `Assets` once.
+        if vec.iter().any(|(existing, _)| existing == &race.1) {
+            continue;
+        }
+        let visual_path = &races_ui_registry.ui_race_data_of(&race.1).visual_path;
+        let raw_visual_data: Handle<RawRaceAssets> = asset_server.load(visual_path);
+        vec.push((race.1.clone(), raw_visual_data));
+    }
+}
 
 // loading systems
 fn start_loading_game_assets(
@@ -114,6 +135,12 @@ fn load_assets(
             resources: [
                 materials.add(StandardMaterial {
                     base_color: parse_color(parse_string(&race_asset.small_resource)),
+                    // emissive: LinearRgba {
+                    //     red: 40.0,
+                    //     green: 0.0,
+                    //     blue: 0.0,
+                    //     alpha: 1.0,
+                    // },
                     ..default()
                 }),
                 materials.add(StandardMaterial {
@@ -210,37 +237,17 @@ fn parse_color(color: Option<Color>) -> Color {
 }
 //---------------------------------------------------------------------------------------------------------------------------//
 
-fn all_fields_loaded(data: &RaceAssets, asset_server: &AssetServer) -> bool {
-    data.handles().all(|handle| {
-        match asset_server.get_load_state(handle.id()) {
-            Some(LoadState::Loaded) => true,
-
-            Some(LoadState::Failed(err)) => {
-                eprintln!("Failed to load asset {:?}: {:?}", handle.id(), err);
-                false //false
-            }
-
-            Some(state) => {
-                eprintln!("Asset {:?} is not loaded yet: {:?}", handle.id(), state);
-                false //false
-            }
-
-            None => {
-                eprintln!("Asset {:?} has no load state", handle.id());
-                true //false
-            }
-        }
-    })
-}
-
 fn all_game_assets_loaded(
     races_assets_registry: &RacesAssetsRegistry,
     asset_server: &AssetServer,
 ) -> bool {
-    races_assets_registry
-        .0
-        .values()
-        .all(|race_assets| all_fields_loaded(race_assets, asset_server))
+    all_handles_loaded(
+        races_assets_registry
+            .0
+            .values()
+            .flat_map(|race_assets| race_assets.handles()),
+        asset_server,
+    )
 }
 
 fn game_assets_ready(

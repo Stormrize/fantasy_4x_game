@@ -7,8 +7,8 @@ use bevy::prelude::{
 };
 use bevy_common_assets::ron::RonAssetPlugin;
 
+use crate::io::loading_utils::all_data_loaded;
 use crate::io::startup_loading::ui_assets_loader_plugin::{RaceLoadingState, RacesUiData};
-use crate::utils_debug::loading_utils::all_data_loaded;
 use crate::world::components::PlayerRace;
 use crate::world::game_resources::data::building::BuildingsData;
 
@@ -34,7 +34,8 @@ fn start_loading_buildings_data(
     let mut vec = Vec::with_capacity(races_ui_registry.races_data.len());
 
     for (race, race_data) in &races_ui_registry.races_data {
-        let buildings_data: Handle<BuildingsData> = asset_server.load(&race_data.building_data_path);
+        let buildings_data: Handle<BuildingsData> =
+            asset_server.load(&race_data.building_data_path);
         vec.push((race.clone(), buildings_data));
     }
 
@@ -87,7 +88,10 @@ impl Plugin for BuildingsDataLoader {
             .init_resource::<RawRacesBuildingsData>()
             .init_resource::<RacesBuildingsData>()
             .add_plugins(RonAssetPlugin::<BuildingsData>::new(&["ron"]))
-            .add_systems(OnEnter(RaceLoadingState::Ready), queue_buildings_data_loading)
+            .add_systems(
+                OnEnter(RaceLoadingState::Ready),
+                queue_buildings_data_loading,
+            )
             .add_systems(
                 OnEnter(BuildingsDataLoadingState::Loading),
                 start_loading_buildings_data,

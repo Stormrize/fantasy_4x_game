@@ -5,7 +5,7 @@ use bevy::{
 };
 
 use crate::{
-    app_state::AppState,
+    app::AppState,
     io::startup_loading::{
         buildings_data_loader_plugin::BuildingsDataLoader,
         fonts_loader_plugin::{FontsLoader, FontsLoadingState},

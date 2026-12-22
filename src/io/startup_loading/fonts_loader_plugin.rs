@@ -2,28 +2,18 @@ use bevy::asset::{AssetServer, Handle};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::{
     App, AppExtStates, Commands, Font, IntoScheduleConfigs, NextState, OnEnter, Plugin, Res,
-    ResMut, Resource, States, Update, in_state,
+    ResMut, States, Update, in_state,
 };
 
-use crate::io::startup_loading::localization_loader_plugin::Language;
-use crate::utils_debug::loading_utils::all_values_loaded;
+use crate::io::loading_utils::all_values_loaded;
+use crate::world::ui_and_graphic_resources::fonts::Fonts;
+use crate::world::ui_and_graphic_resources::localization::Language;
 
-#[derive(Resource, Default, Clone, Debug)]
-pub struct Fonts(HashMap<Language, Handle<Font>>);
-
-impl Fonts {
-    pub fn get(&self, language: Language) -> &Handle<Font> {
-        &self.0[&language]
-    }
-}
-
-impl Language {
-    fn fonts_path(self) -> &'static str {
-        match self {
-            Language::En => "fonts/en/Oranienbaum-Regular.ttf",
-            Language::Ru => "fonts/ru/Oranienbaum-Regular.ttf",
-            Language::De => "fonts/de/Oranienbaum-Regular.ttf",
-        }
+fn fonts_path(language: Language) -> &'static str {
+    match language {
+        Language::En => "fonts/en/Oranienbaum-Regular.ttf",
+        Language::Ru => "fonts/ru/Oranienbaum-Regular.ttf",
+        Language::De => "fonts/de/Oranienbaum-Regular.ttf",
     }
 }
 
@@ -31,7 +21,7 @@ impl Language {
 fn start_loading_fonts(asset_server: Res<AssetServer>, mut commands: Commands) {
     let mut handles = HashMap::new();
     for lang in [Language::En, Language::Ru, Language::De] {
-        let handle: Handle<Font> = asset_server.load(lang.fonts_path());
+        let handle: Handle<Font> = asset_server.load(fonts_path(lang));
         handles.insert(lang, handle);
     }
     commands.insert_resource(Fonts(handles));

@@ -5,8 +5,8 @@ use bevy::{
 };
 
 use crate::{
-    app_state::AppState,
-    core_rust::generation::map_generation_plugin::{GameMapGeneration, MapGenerationLoadingState},
+    app::AppState,
+    generation::{GameMapGeneration, MapGenerationLoadingState},
     io::in_game_loading::game_assets_loader_plugin::{GameAssetsLoader, GameAssetsLoadingState},
 };
 

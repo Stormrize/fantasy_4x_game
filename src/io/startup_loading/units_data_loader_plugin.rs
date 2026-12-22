@@ -7,8 +7,8 @@ use bevy::prelude::{
 };
 use bevy_common_assets::ron::RonAssetPlugin;
 
+use crate::io::loading_utils::all_data_loaded;
 use crate::io::startup_loading::ui_assets_loader_plugin::{RaceLoadingState, RacesUiData};
-use crate::utils_debug::loading_utils::all_data_loaded;
 use crate::world::components::PlayerRace;
 use crate::world::game_resources::data::unit::UnitsData;
 

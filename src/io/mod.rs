@@ -1,6 +1,7 @@
 use bevy::app::{App, Plugin};
 
 pub mod in_game_loading;
+pub mod loading_utils;
 pub mod startup_loading;
 
 pub struct LoaderPlugin;
