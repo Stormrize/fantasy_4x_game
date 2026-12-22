@@ -1,6 +1,3 @@
-use crate::io::startup_loading::fonts_loader_plugin::Fonts;
-use crate::io::startup_loading::localization_loader_plugin::{Language, Localization};
-use crate::io::startup_loading::setting_loader_saver_plugin::SettingsConfig;
 use crate::world::components::{
     AiDifficulty, Food, Gold, Id, Mana, MapShape, MapSize, PlayerRace, PlayerType, Science,
 };
@@ -8,6 +5,9 @@ use crate::world::game_resources::data::building::BuildingsData;
 use crate::world::game_resources::data::ui_race_data::UiRaceData;
 use crate::world::game_resources::data::unit::UnitsData;
 use crate::world::game_resources::data::visual_race_data::RaceAssets;
+use crate::world::settings::SettingsConfig;
+use crate::world::ui_and_graphic_resources::fonts::Fonts;
+use crate::world::ui_and_graphic_resources::localization::{Language, Localization};
 use bevy::asset::Handle;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::Resource;
@@ -36,8 +36,12 @@ pub struct PlayerData {
     pub science: Science,
     pub current_mana: Mana,
     pub maximum_mana: Mana,
+    /// Maximum mana without building bonuses (Mana Source, etc.).
+    pub base_maximum_mana: Mana,
+    /// Enemy units killed this round (for the Soul Collector).
+    pub kills_this_round: u16,
     pub player_race: PlayerRace,
-    /// Редкие ресурсы (свитки), собранные на карте.
+    /// Rare resources (scrolls) collected on the map.
     pub inventory: Vec<RareResource>,
 }
 
@@ -50,6 +54,8 @@ impl PlayerData {
             science: 10,
             current_mana: 20,
             maximum_mana: 40,
+            base_maximum_mana: 40,
+            kills_this_round: 0,
             player_race,
             inventory: Vec::new(),
         }
@@ -254,8 +260,8 @@ pub struct GameLogicConfig {
     pub terrain_size: usize,
     pub ai_difficulty: Option<AiDifficulty>,
     pub map_shape: MapShape,
-    /// Локальный игрок. В локальной игре — это `races[0]`, в онлайн
-    /// приходит от сервера и может быть любым id (не всегда `Id(0)`).
+    /// Local player. In a local game this is `races[0]`; in online
+    /// it comes from the server and can be any id (not always `Id(0)`).
     pub player: Player,
 }
 
@@ -268,7 +274,7 @@ impl GameLogicConfig {
     ) -> Self {
         let ai_difficulty = Some(local_config.ai_difficulty);
 
-        // Первый игрок в списке рас — локальный человек, остальные — боты.
+        // The first player in the races list is the local human, the rest are bots.
         let human_id = local_config
             .races
             .first()

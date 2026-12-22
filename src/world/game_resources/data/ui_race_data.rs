@@ -70,12 +70,31 @@ impl UiRaceData {
             BuildingType::House => &self.house,
             BuildingType::MediumBuilding => &self.medium_building,
             BuildingType::LargeBuilding => &self.large_building,
-            BuildingType::SpawningBuilding => &self.spawning_building,
             BuildingType::ResearchCenter => &self.research_center,
             BuildingType::UniqueRaceBuilding => &self.unique_building,
             BuildingType::Capital | BuildingType::CapturedCity | BuildingType::BarbarianCity => {
                 return None;
             }
+            // New branches reuse the closest existing icons for now.
+            BuildingType::Watchtower
+            | BuildingType::Beacon
+            | BuildingType::DarkIdol
+            | BuildingType::ProtectionTotem
+            | BuildingType::Ward => &self.large_building,
+            BuildingType::Road
+            | BuildingType::Bridge
+            | BuildingType::TeleportGate
+            | BuildingType::Fortification
+            | BuildingType::Wall => &self.house,
+            BuildingType::FieldCamp
+            | BuildingType::Mine
+            | BuildingType::RallyPoint
+            | BuildingType::Forge => &self.spawning_building,
+            BuildingType::ManaSource
+            | BuildingType::ManaAccumulator
+            | BuildingType::SoulCollector
+            | BuildingType::Infirmary
+            | BuildingType::ManaShield => &self.research_center,
         };
         Some(image.clone())
     }

@@ -1,4 +1,4 @@
-use bevy::prelude::Component;
+use bevy::prelude::{Component, IVec2, Resource};
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 
@@ -59,7 +59,54 @@ pub enum TileLayer {
     Fog = 4,
 }
 
-#[derive(Component, Deserialize, Debug, Clone)]
+#[derive(Default, Debug, Clone)]
+pub struct TileContent {
+    pub biome: bool,
+    pub unit: bool,
+    pub building: bool,
+    pub resource: bool,
+    pub fog: bool,
+}
+
+impl TileContent {
+    pub fn from_world(biome: bool, unit: bool, building: bool, resource: bool, fog: bool) -> Self {
+        Self {
+            biome,
+            unit,
+            building,
+            resource,
+            fog,
+        }
+    }
+
+    pub fn get_top_layer(&self) -> TileLayer {
+        if self.fog {
+            TileLayer::Fog
+        } else if self.unit {
+            TileLayer::Unit
+        } else if self.building {
+            TileLayer::Building
+        } else if self.resource {
+            TileLayer::Resource
+        } else {
+            TileLayer::Terrain
+        }
+    }
+}
+
+#[derive(Resource, Default, Clone, Copy)]
+pub struct AlreadySelectedTile {
+    pub pos: Option<IVec2>,
+    pub layer: Option<TileLayer>,
+}
+
+#[derive(Debug, Clone)]
+pub struct JustSelectedTile {
+    pub pos: IVec2,
+    pub tile_content: TileContent,
+}
+
+#[derive(Component, Deserialize, Debug, Clone, Copy)]
 pub struct Cost {
     pub new_level_cost: Gold,
     pub maintenance: Gold,

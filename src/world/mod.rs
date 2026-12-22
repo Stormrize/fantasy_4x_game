@@ -1,6 +1,12 @@
+pub mod ai;
+pub mod combat;
 pub mod components;
+pub mod events;
 pub mod game_configs;
 pub mod game_resources;
+pub mod grid;
 pub mod hex;
+pub mod rules;
+pub mod settings;
 pub mod turn_manager;
 pub mod ui_and_graphic_resources;

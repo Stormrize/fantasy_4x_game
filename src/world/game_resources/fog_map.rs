@@ -14,8 +14,8 @@ pub struct Fog {
     // It is reset and recomputed on every fog update.
     pub full_visible_player: bool,
     pub full_visible_bots: Vec<(Id, bool)>,
-    // Местность, раскрытая свитком навсегда (не сбрасывается пересчётом тумана).
-    // буду использовать если нада будет именно full visibility пока unused
+    // Terrain revealed by a scroll permanently (not reset by fog recalculation).
+    // will use if full visibility is ever needed; unused for now
     #[serde(default)]
     pub revealed_player: bool,
     #[serde(default)]
@@ -58,7 +58,7 @@ impl Fog {
     }
 
     #[allow(unused)]
-    /// Раскрыто свитком навсегда.
+    /// Revealed by a scroll permanently.
     pub fn is_revealed_for(&self, id: Id) -> bool {
         self.revealed_bots
             .iter()
@@ -110,8 +110,8 @@ impl Fog {
 pub struct FogMap {
     pub map: Vec<Fog>,
     pub size: usize,
-    /// Отладка: весь туман раскрыт для локального игрока.
-    /// При пересчёте тумана это состояние сохраняется.
+    /// Debug: all fog is revealed for the local player.
+    /// This state is preserved when fog is recalculated.
     #[serde(default)]
     pub debug_full_visibility: bool,
 }
@@ -194,6 +194,7 @@ impl FogMap {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn reveal_area(
         &mut self,
         row: usize,
@@ -222,7 +223,7 @@ impl FogMap {
     }
 
     #[allow(unused)]
-    /// Раскрывает местность для игрока навсегда (свиток открытия местности).
+    /// Reveals terrain for the player permanently (map reveal scroll).
     pub fn set_revealed(&mut self, row: usize, col: usize, id: Id, local_player_id: Id) {
         let fog = self.get_mut(row, col);
         if id == local_player_id {

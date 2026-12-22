@@ -1,5 +1,5 @@
-use crate::game::game_logic_plugin::ai::BotTurnPlan;
-use crate::game::game_logic_plugin::combat::model::CombatCommand;
+use crate::world::ai::BotTurnPlan;
+use crate::world::combat::CombatCommand;
 use crate::world::components::{GameMode, Id, PlayerType};
 use crate::world::game_configs::{GameLogicConfig, Player};
 use bevy::prelude::Resource;

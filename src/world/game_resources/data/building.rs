@@ -6,7 +6,7 @@ use crate::world::game_resources::data::buffs_and_debuffs::{Buffs, Debuffs};
 
 pub const BUILDING_LEVELS: usize = 3;
 
-#[derive(Component, Debug, Clone, Copy)]
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuildingLevel {
     Standard = 0,
     Advanced = 1,
@@ -14,6 +14,12 @@ pub enum BuildingLevel {
 }
 
 impl BuildingLevel {
+    pub const ALL: [BuildingLevel; BUILDING_LEVELS] = [
+        BuildingLevel::Standard,
+        BuildingLevel::Advanced,
+        BuildingLevel::Complex,
+    ];
+
     pub fn next(self) -> Option<Self> {
         match self {
             Self::Standard => Some(Self::Advanced),
@@ -23,80 +29,258 @@ impl BuildingLevel {
     }
 }
 
+/// Tree branch the building belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BuildingBranch {
+    /// Cities and the race's unique building.
+    Core,
+    /// Legacy economic / biome buildings.
+    Economy,
+    /// Eye and Will — situational border buildings.
+    EyeAndWill,
+    /// Paths — roads, bridges, gates, walls. No upgrades.
+    Paths,
+    /// War — field buildings.
+    War,
+    /// Support — mana, healing, shields.
+    Support,
+}
+
+/// Where a building can be placed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BuildingPlacement {
+    SmallBiome,
+    MediumBiome,
+    LargeBiome,
+    /// Any biome owned by the player.
+    AnyOwnedBiome,
+    /// Void. Used for the bridge.
+    Void,
+    /// Not a separate building, but an enhancement of an existing one.
+    ExistingOwnBuilding,
+}
+
+/// Building effect at a level. Numbers scale with the level.
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BuildingEffect {
+    #[default]
+    None,
+    /// Aura for allied units within `radius` (in tiles).
+    Aura {
+        attack: u16,
+        defense: u16,
+        radius: u16,
+    },
+    /// Pulls adjacent foreign/neutral tiles over `turns` turns.
+    Claim { radius: u16, turns: u16 },
+    /// Blocks / rolls back foreign claim within `radius`.
+    Ward { radius: u16 },
+    /// Extra movement points on a road tile.
+    Road { movement_bonus: u16 },
+    /// Passage over the void.
+    Bridge,
+    /// Teleport point; works in a pair with the other gate.
+    Teleport,
+    /// Enhancement of an existing building.
+    Fortify { health: u16, defense: u16 },
+    /// Tile is impassable.
+    Wall,
+    /// Camp: allows building, gathering and hauling resources.
+    FieldCamp,
+    /// One-shot trap for the enemy.
+    Trap { damage: u16 },
+    /// Unit hire discount in percent.
+    SpawnDiscount { percent: u16 },
+    /// Increases the owner's maximum mana.
+    MaxMana { amount: u16 },
+    /// Increases mana regeneration per turn.
+    ManaRegen { amount: u16 },
+    /// Adds mana for every enemy killed.
+    SoulCollector { mana_per_kill: u16 },
+    /// Heals allied units between turns.
+    Heal { health: u16 },
+    /// Applies a shield to allied units.
+    ManaShield { health: u16 },
+}
+
 #[derive(Component, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuildingType {
+    // --- Existing cities and economy ---
     Capital,
     CapturedCity,
     BarbarianCity,
-    SpawningBuilding,
     House,
     MediumBuilding,
     LargeBuilding,
     ResearchCenter,
     UniqueRaceBuilding, // read from config
+
+    // --- Eye and Will ---
+    Watchtower,
+    Beacon,
+    DarkIdol,
+    ProtectionTotem,
+    Ward,
+
+    // --- Paths (no upgrades) ---
+    Road,
+    Bridge,
+    TeleportGate,
+    Fortification,
+    Wall,
+
+    // --- War ---
+    FieldCamp,
+    Mine,
+    RallyPoint,
+    Forge,
+
+    // --- Support ---
+    ManaSource,
+    ManaAccumulator,
+    SoulCollector,
+    Infirmary,
+    ManaShield,
 }
 
+pub const EYE_AND_WILL_BUILDINGS: [BuildingType; 5] = [
+    BuildingType::Watchtower,
+    BuildingType::Beacon,
+    BuildingType::DarkIdol,
+    BuildingType::ProtectionTotem,
+    BuildingType::Ward,
+];
+
+pub const PATH_BUILDINGS: [BuildingType; 5] = [
+    BuildingType::Road,
+    BuildingType::Bridge,
+    BuildingType::TeleportGate,
+    BuildingType::Fortification,
+    BuildingType::Wall,
+];
+
+pub const WAR_BUILDINGS: [BuildingType; 4] = [
+    BuildingType::FieldCamp,
+    BuildingType::Mine,
+    BuildingType::RallyPoint,
+    BuildingType::Forge,
+];
+
+pub const SUPPORT_BUILDINGS: [BuildingType; 5] = [
+    BuildingType::ManaSource,
+    BuildingType::ManaAccumulator,
+    BuildingType::SoulCollector,
+    BuildingType::Infirmary,
+    BuildingType::ManaShield,
+];
+
 impl BuildingType {
+    /// Index of the visual model in `RaceAssets::buildings` (currently 9).
+    /// New buildings reuse the closest existing models for now.
     pub fn index(&self) -> usize {
         use BuildingType::*;
         match self {
             Capital => 0,
             CapturedCity => 1,
             BarbarianCity => 2,
-            SpawningBuilding => 3,
-            House => 4,
-            MediumBuilding => 5,
-            LargeBuilding => 6,
-            ResearchCenter => 7,
-            UniqueRaceBuilding => 8,
+            FieldCamp | Mine | RallyPoint | Forge => 3,
+            House | Road | Bridge | Fortification | Wall => 4,
+            MediumBuilding | ManaSource | ManaAccumulator | SoulCollector => 5,
+            LargeBuilding | Watchtower | Beacon | DarkIdol | ProtectionTotem | Ward => 6,
+            ResearchCenter | Infirmary | ManaShield => 7,
+            UniqueRaceBuilding | TeleportGate => 8,
         }
+    }
+
+    pub fn branch(&self) -> BuildingBranch {
+        use BuildingType::*;
+        match self {
+            Capital | CapturedCity | BarbarianCity => BuildingBranch::Core,
+            House | MediumBuilding | LargeBuilding | ResearchCenter => BuildingBranch::Economy,
+            UniqueRaceBuilding => BuildingBranch::Core,
+            Watchtower | Beacon | DarkIdol | ProtectionTotem | Ward => BuildingBranch::EyeAndWill,
+            Road | Bridge | TeleportGate | Fortification | Wall => BuildingBranch::Paths,
+            FieldCamp | Mine | RallyPoint | Forge => BuildingBranch::War,
+            ManaSource | ManaAccumulator | SoulCollector | Infirmary | ManaShield => {
+                BuildingBranch::Support
+            }
+        }
+    }
+
+    pub fn placement(&self) -> BuildingPlacement {
+        use BuildingType::*;
+        match self {
+            House | ResearchCenter => BuildingPlacement::SmallBiome,
+            MediumBuilding => BuildingPlacement::MediumBiome,
+            LargeBuilding => BuildingPlacement::LargeBiome,
+            Bridge => BuildingPlacement::Void,
+            Fortification => BuildingPlacement::ExistingOwnBuilding,
+            // New branches are not tied to a biome size, but require an owned biome.
+            Watchtower | Beacon | DarkIdol | ProtectionTotem | Ward | Road | TeleportGate
+            | Wall | FieldCamp | Mine | RallyPoint | Forge | ManaSource | ManaAccumulator
+            | SoulCollector | Infirmary | ManaShield | UniqueRaceBuilding => {
+                BuildingPlacement::AnyOwnedBiome
+            }
+            Capital | CapturedCity | BarbarianCity => BuildingPlacement::AnyOwnedBiome,
+        }
+    }
+
+    /// All branches except Paths have upgrades.
+    pub fn has_upgrades(&self) -> bool {
+        !matches!(self.branch(), BuildingBranch::Paths)
+    }
+
+    pub fn is_teleport_gate(&self) -> bool {
+        matches!(self, BuildingType::TeleportGate)
+    }
+
+    pub fn is_wall(&self) -> bool {
+        matches!(self, BuildingType::Wall)
+    }
+
+    pub fn is_mine(&self) -> bool {
+        matches!(self, BuildingType::Mine)
     }
 }
 
-#[derive(Component, Deserialize, Debug, Clone)]
+#[derive(Component, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BuildingStats {
     pub health: u16,
     pub defense: u16,
 }
 
-#[derive(Deserialize, Debug, Clone, Copy)]
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Yields {
     pub gold: Gold,
     pub food: Food,
     pub science: Science,
 }
 
-impl Yields {
-    pub const NONE: Self = Self {
-        gold: 0,
-        food: 0,
-        science: 0,
-    };
-}
-
-#[derive(Deserialize, Debug, Clone, Copy)]
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BuildingUtility {
-    /// Население / жилые места.
+    /// Population / housing capacity.
     pub housing: u16,
 
-    /// Сколько юнитов может одновременно спавниться
-    /// или сколько spawn capacity дает здание.
+    /// How many units can spawn simultaneously
+    /// or how much spawn capacity the building provides.
     pub spawn_capacity: u16,
 }
 
-#[derive(Deserialize, Debug, Clone, Copy)]
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InfluenceRadius {
     control_radius: u16,
     see_radius: u16,
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Debug, Clone, Copy)]
 pub struct BuildingLevelStats {
     influence_radius: InfluenceRadius, // 32
     combat_stats: BuildingStats,       // 32
     yields: Yields,                    // 64
     economy: Cost,                     // 32
     building_utility: BuildingUtility, // 32
+    #[serde(default)]
+    effect: BuildingEffect,
 }
 
 impl BuildingLevelStats {
@@ -133,6 +317,9 @@ impl BuildingLevelStats {
     pub fn see_radius(&self) -> u16 {
         self.influence_radius.see_radius
     }
+    pub fn effect(&self) -> BuildingEffect {
+        self.effect
+    }
 }
 
 #[derive(Component, Deserialize, Debug, Clone)]
@@ -142,10 +329,14 @@ impl Levels {
     pub fn stats(&self, level: BuildingLevel) -> &BuildingLevelStats {
         &self.0[level as usize]
     }
+    /// Building levels. For buildings without upgrades, only Standard is shown.
+    pub fn available_levels(&self, upgradable: bool) -> &[BuildingLevelStats] {
+        if upgradable { &self.0 } else { &self.0[..1] }
+    }
 }
 
-/// Данные всех зданий одной расы. Читаются из RON-ассета
-/// (`building_data.ron`) при стартовой загрузке.
+/// Data of all buildings for one race. Read from the RON asset
+/// (`building_data.ron`) at startup.
 #[derive(Asset, TypePath, Deserialize, Debug, Clone)]
 pub struct BuildingsData(pub Vec<BuildingData>);
 
@@ -160,21 +351,56 @@ impl BuildingData {
         &self.levels.0[level as usize]
     }
 
-    /// Данные здания по его типу. `UniqueRaceBuilding` читается из конфигов расы,
-    /// поэтому здесь недоступен.
+    /// Build cost — the Standard level cost.
+    pub fn build_cost(&self) -> Gold {
+        self.stats(BuildingLevel::Standard).upgrade_cost()
+    }
+
+    pub fn upgradable(&self) -> bool {
+        self.building_type.has_upgrades()
+    }
+
+    /// Building data by its type. `UniqueRaceBuilding` is read from race configs,
+    /// so it is unavailable here.
     pub fn from_type(building_type: BuildingType) -> Option<Self> {
         Some(match building_type {
             BuildingType::Capital => CAPITAL,
             BuildingType::CapturedCity => CAPTURED_CITY,
             BuildingType::BarbarianCity => BARBARIAN_CITY,
-            BuildingType::SpawningBuilding => SPAWNING_BUILDING,
+
             BuildingType::House => HOUSE,
             BuildingType::MediumBuilding => MEDIUM_BUILDING,
             BuildingType::LargeBuilding => LARGE_BUILDING,
             BuildingType::ResearchCenter => RESEARCH_CENTER,
             BuildingType::UniqueRaceBuilding => return None,
+            BuildingType::Watchtower => WATCHTOWER,
+            BuildingType::Beacon => BEACON,
+            BuildingType::DarkIdol => DARK_IDOL,
+            BuildingType::ProtectionTotem => PROTECTION_TOTEM,
+            BuildingType::Ward => WARD,
+            BuildingType::Road => ROAD,
+            BuildingType::Bridge => BRIDGE,
+            BuildingType::TeleportGate => TELEPORT_GATE,
+            BuildingType::Fortification => FORTIFICATION,
+            BuildingType::Wall => WALL,
+            BuildingType::FieldCamp => FIELD_CAMP,
+            BuildingType::Mine => MINE,
+            BuildingType::RallyPoint => RALLY_POINT,
+            BuildingType::Forge => FORGE,
+            BuildingType::ManaSource => MANA_SOURCE,
+            BuildingType::ManaAccumulator => MANA_ACCUMULATOR,
+            BuildingType::SoulCollector => SOUL_COLLECTOR,
+            BuildingType::Infirmary => INFIRMARY,
+            BuildingType::ManaShield => MANA_SHIELD,
         })
     }
+}
+
+/// Enhancement applied to an existing building (e.g. by Fortification).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Fortified {
+    pub health_bonus: u16,
+    pub defense_bonus: u16,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -190,6 +416,37 @@ const fn level(
     maintenance: Gold,
     housing: u16,
     spawn_capacity: u16,
+) -> BuildingLevelStats {
+    level_with(
+        control_radius,
+        see_radius,
+        health,
+        defense,
+        gold,
+        food,
+        science,
+        new_level_cost,
+        maintenance,
+        housing,
+        spawn_capacity,
+        BuildingEffect::None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+const fn level_with(
+    control_radius: u16,
+    see_radius: u16,
+    health: u16,
+    defense: u16,
+    gold: Gold,
+    food: Food,
+    science: Science,
+    new_level_cost: Gold,
+    maintenance: Gold,
+    housing: u16,
+    spawn_capacity: u16,
+    effect: BuildingEffect,
 ) -> BuildingLevelStats {
     BuildingLevelStats {
         influence_radius: InfluenceRadius {
@@ -210,7 +467,42 @@ const fn level(
             housing,
             spawn_capacity,
         },
+        effect,
     }
+}
+
+/// A building without upgrades: all levels in `Levels` are filled with the same set
+/// of stats, but `upgrade_entity` and UI do not allow upgrading it.
+#[allow(clippy::too_many_arguments)]
+const fn single_level(
+    control_radius: u16,
+    see_radius: u16,
+    health: u16,
+    defense: u16,
+    gold: Gold,
+    food: Food,
+    science: Science,
+    build_cost: Gold,
+    maintenance: Gold,
+    housing: u16,
+    spawn_capacity: u16,
+    effect: BuildingEffect,
+) -> Levels {
+    let stats = level_with(
+        control_radius,
+        see_radius,
+        health,
+        defense,
+        gold,
+        food,
+        science,
+        build_cost,
+        maintenance,
+        housing,
+        spawn_capacity,
+        effect,
+    );
+    Levels([stats, stats, stats])
 }
 
 #[derive(Bundle, Debug, Clone)]
@@ -224,6 +516,7 @@ pub struct Building {
 }
 
 //---------------------------------------------------------------------------------------------------------------------------//
+// Existing buildings
 
 pub const CAPITAL: BuildingData = BuildingData {
     building_type: BuildingType::Capital,
@@ -252,19 +545,7 @@ pub const BARBARIAN_CITY: BuildingData = BuildingData {
     ]),
 };
 
-pub const SPAWNING_BUILDING: BuildingData = BuildingData {
-    building_type: BuildingType::SpawningBuilding,
-    levels: Levels([
-        // можно спавнить Beginner Unitов
-        level(0, 2, 100, 20, 0, 0, 0, 15, 5, 0, 1),
-        // можно спавнить Master юнитов
-        level(0, 1, 200, 80, 0, 0, 0, 30, 8, 0, 1),
-        // можно спавнить Holy ю
-        level(0, 2, 400, 200, 0, 0, 0, 55, 15, 0, 1),
-    ]),
-};
-
-// спавнится только на small biome
+// spawns only on small biome
 pub const HOUSE: BuildingData = BuildingData {
     building_type: BuildingType::House,
     levels: Levels([
@@ -274,7 +555,7 @@ pub const HOUSE: BuildingData = BuildingData {
     ]),
 };
 
-// спавниться только на medium biome
+// spawns only on medium biome
 pub const MEDIUM_BUILDING: BuildingData = BuildingData {
     building_type: BuildingType::MediumBuilding,
     levels: Levels([
@@ -284,7 +565,7 @@ pub const MEDIUM_BUILDING: BuildingData = BuildingData {
     ]),
 };
 
-// спавниться только на large biome
+// spawns only on large biome
 pub const LARGE_BUILDING: BuildingData = BuildingData {
     building_type: BuildingType::LargeBuilding,
     levels: Levels([
@@ -294,7 +575,7 @@ pub const LARGE_BUILDING: BuildingData = BuildingData {
     ]),
 };
 
-// спавниться на small biome только, можно позже добавить бонус за соседство с large biome
+// spawns only on small biome, may later add a bonus for adjacency to large biome
 pub const RESEARCH_CENTER: BuildingData = BuildingData {
     building_type: BuildingType::ResearchCenter,
     levels: Levels([
@@ -303,3 +584,803 @@ pub const RESEARCH_CENTER: BuildingData = BuildingData {
         level(0, 0, 400, 120, 0, 0, 30, 105, 14, 0, 0),
     ]),
 };
+
+//---------------------------------------------------------------------------------------------------------------------------//
+// Eye and Will
+
+// Root: large vision, no income, fragile.
+pub const WATCHTOWER: BuildingData = BuildingData {
+    building_type: BuildingType::Watchtower,
+    levels: Levels([
+        level(1, 5, 70, 10, 0, 0, 0, 15, 1, 0, 0),
+        level(1, 6, 120, 20, 0, 0, 0, 25, 2, 0, 0),
+        level(1, 7, 180, 35, 0, 0, 0, 40, 3, 0, 0),
+    ]),
+};
+
+// Aura: +attack to friendly units within radius.
+pub const BEACON: BuildingData = BuildingData {
+    building_type: BuildingType::Beacon,
+    levels: Levels([
+        level_with(
+            1,
+            2,
+            80,
+            15,
+            0,
+            0,
+            0,
+            25,
+            2,
+            0,
+            0,
+            BuildingEffect::Aura {
+                attack: 1,
+                defense: 0,
+                radius: 2,
+            },
+        ),
+        level_with(
+            1,
+            3,
+            150,
+            30,
+            0,
+            0,
+            0,
+            45,
+            4,
+            0,
+            0,
+            BuildingEffect::Aura {
+                attack: 2,
+                defense: 0,
+                radius: 2,
+            },
+        ),
+        level_with(
+            2,
+            3,
+            230,
+            50,
+            0,
+            0,
+            0,
+            75,
+            6,
+            0,
+            0,
+            BuildingEffect::Aura {
+                attack: 3,
+                defense: 0,
+                radius: 3,
+            },
+        ),
+    ]),
+};
+
+// Claim: pulls adjacent foreign/neutral tiles over N turns.
+pub const DARK_IDOL: BuildingData = BuildingData {
+    building_type: BuildingType::DarkIdol,
+    levels: Levels([
+        level_with(
+            2,
+            2,
+            60,
+            5,
+            0,
+            0,
+            0,
+            40,
+            3,
+            0,
+            0,
+            BuildingEffect::Claim {
+                radius: 1,
+                turns: 3,
+            },
+        ),
+        level_with(
+            2,
+            2,
+            100,
+            10,
+            0,
+            0,
+            0,
+            70,
+            5,
+            0,
+            0,
+            BuildingEffect::Claim {
+                radius: 2,
+                turns: 2,
+            },
+        ),
+        level_with(
+            3,
+            3,
+            150,
+            20,
+            0,
+            0,
+            0,
+            110,
+            8,
+            0,
+            0,
+            BuildingEffect::Claim {
+                radius: 2,
+                turns: 1,
+            },
+        ),
+    ]),
+};
+
+// Aura: +defense to friendly units within radius.
+pub const PROTECTION_TOTEM: BuildingData = BuildingData {
+    building_type: BuildingType::ProtectionTotem,
+    levels: Levels([
+        level_with(
+            1,
+            2,
+            90,
+            20,
+            0,
+            0,
+            0,
+            25,
+            2,
+            0,
+            0,
+            BuildingEffect::Aura {
+                attack: 0,
+                defense: 1,
+                radius: 2,
+            },
+        ),
+        level_with(
+            1,
+            3,
+            160,
+            35,
+            0,
+            0,
+            0,
+            45,
+            4,
+            0,
+            0,
+            BuildingEffect::Aura {
+                attack: 0,
+                defense: 2,
+                radius: 2,
+            },
+        ),
+        level_with(
+            2,
+            3,
+            250,
+            60,
+            0,
+            0,
+            0,
+            75,
+            6,
+            0,
+            0,
+            BuildingEffect::Aura {
+                attack: 0,
+                defense: 3,
+                radius: 3,
+            },
+        ),
+    ]),
+};
+
+// Ward: blocks/rolls back claim within radius. Expensive, a siege target.
+pub const WARD: BuildingData = BuildingData {
+    building_type: BuildingType::Ward,
+    levels: Levels([
+        level_with(
+            2,
+            2,
+            150,
+            40,
+            0,
+            0,
+            0,
+            60,
+            4,
+            0,
+            0,
+            BuildingEffect::Ward { radius: 2 },
+        ),
+        level_with(
+            3,
+            3,
+            260,
+            70,
+            0,
+            0,
+            0,
+            100,
+            7,
+            0,
+            0,
+            BuildingEffect::Ward { radius: 3 },
+        ),
+        level_with(
+            4,
+            4,
+            400,
+            110,
+            0,
+            0,
+            0,
+            150,
+            10,
+            0,
+            0,
+            BuildingEffect::Ward { radius: 4 },
+        ),
+    ]),
+};
+
+//---------------------------------------------------------------------------------------------------------------------------//
+// Paths (no upgrades)
+
+// Road tile: +1 movement, connects buildings.
+pub const ROAD: BuildingData = BuildingData {
+    building_type: BuildingType::Road,
+    levels: single_level(
+        0,
+        0,
+        40,
+        0,
+        0,
+        0,
+        0,
+        5,
+        0,
+        0,
+        0,
+        BuildingEffect::Road { movement_bonus: 1 },
+    ),
+};
+
+// Bridge over the void.
+pub const BRIDGE: BuildingData = BuildingData {
+    building_type: BuildingType::Bridge,
+    levels: single_level(0, 0, 60, 0, 0, 0, 0, 12, 0, 0, 0, BuildingEffect::Bridge),
+};
+
+// Gate: links two owned nodes; requires a pair (entry and exit).
+pub const TELEPORT_GATE: BuildingData = BuildingData {
+    building_type: BuildingType::TeleportGate,
+    levels: single_level(
+        1,
+        1,
+        150,
+        30,
+        0,
+        0,
+        0,
+        100,
+        5,
+        0,
+        0,
+        BuildingEffect::Teleport,
+    ),
+};
+
+// Fortification: strengthens an existing building.
+pub const FORTIFICATION: BuildingData = BuildingData {
+    building_type: BuildingType::Fortification,
+    levels: single_level(
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        30,
+        0,
+        0,
+        0,
+        BuildingEffect::Fortify {
+            health: 100,
+            defense: 25,
+        },
+    ),
+};
+
+// Wall: blocks passage through the tile; can be destroyed.
+pub const WALL: BuildingData = BuildingData {
+    building_type: BuildingType::Wall,
+    levels: single_level(0, 0, 100, 20, 0, 0, 0, 15, 0, 0, 0, BuildingEffect::Wall),
+};
+
+//---------------------------------------------------------------------------------------------------------------------------//
+// War
+
+// Field camp: allows building, gathering and hauling resources by roads.
+pub const FIELD_CAMP: BuildingData = BuildingData {
+    building_type: BuildingType::FieldCamp,
+    levels: Levels([
+        level_with(
+            2,
+            2,
+            180,
+            20,
+            0,
+            0,
+            0,
+            35,
+            2,
+            0,
+            0,
+            BuildingEffect::FieldCamp,
+        ),
+        level_with(
+            3,
+            3,
+            320,
+            40,
+            0,
+            0,
+            0,
+            60,
+            3,
+            0,
+            0,
+            BuildingEffect::FieldCamp,
+        ),
+        level_with(
+            4,
+            4,
+            500,
+            70,
+            0,
+            0,
+            0,
+            95,
+            5,
+            0,
+            0,
+            BuildingEffect::FieldCamp,
+        ),
+    ]),
+};
+
+// Mine: hidden one-shot trap.
+pub const MINE: BuildingData = BuildingData {
+    building_type: BuildingType::Mine,
+    levels: Levels([
+        level_with(
+            0,
+            0,
+            30,
+            0,
+            0,
+            0,
+            0,
+            15,
+            1,
+            0,
+            0,
+            BuildingEffect::Trap { damage: 15 },
+        ),
+        level_with(
+            0,
+            1,
+            50,
+            5,
+            0,
+            0,
+            0,
+            25,
+            1,
+            0,
+            0,
+            BuildingEffect::Trap { damage: 25 },
+        ),
+        level_with(
+            0,
+            1,
+            80,
+            10,
+            0,
+            0,
+            0,
+            40,
+            2,
+            0,
+            0,
+            BuildingEffect::Trap { damage: 40 },
+        ),
+    ]),
+};
+
+// Rally point: unit spawner.
+pub const RALLY_POINT: BuildingData = BuildingData {
+    building_type: BuildingType::RallyPoint,
+    levels: Levels([
+        level(1, 1, 120, 20, 0, 0, 0, 25, 4, 0, 1),
+        level(1, 2, 240, 50, 0, 0, 0, 45, 7, 0, 1),
+        level(2, 3, 400, 90, 0, 0, 0, 75, 10, 0, 1),
+    ]),
+};
+
+// Forge: unit spawns are cheaper.
+pub const FORGE: BuildingData = BuildingData {
+    building_type: BuildingType::Forge,
+    levels: Levels([
+        level_with(
+            1,
+            1,
+            150,
+            25,
+            0,
+            0,
+            0,
+            35,
+            4,
+            0,
+            0,
+            BuildingEffect::SpawnDiscount { percent: 10 },
+        ),
+        level_with(
+            1,
+            2,
+            280,
+            55,
+            0,
+            0,
+            0,
+            60,
+            6,
+            0,
+            0,
+            BuildingEffect::SpawnDiscount { percent: 20 },
+        ),
+        level_with(
+            2,
+            2,
+            450,
+            95,
+            0,
+            0,
+            0,
+            95,
+            9,
+            0,
+            0,
+            BuildingEffect::SpawnDiscount { percent: 30 },
+        ),
+    ]),
+};
+
+//---------------------------------------------------------------------------------------------------------------------------//
+// Support
+
+// Mana source: +max mana.
+pub const MANA_SOURCE: BuildingData = BuildingData {
+    building_type: BuildingType::ManaSource,
+    levels: Levels([
+        level_with(
+            1,
+            1,
+            120,
+            15,
+            0,
+            0,
+            0,
+            30,
+            2,
+            0,
+            0,
+            BuildingEffect::MaxMana { amount: 20 },
+        ),
+        level_with(
+            1,
+            2,
+            220,
+            30,
+            0,
+            0,
+            0,
+            55,
+            4,
+            0,
+            0,
+            BuildingEffect::MaxMana { amount: 35 },
+        ),
+        level_with(
+            2,
+            2,
+            350,
+            50,
+            0,
+            0,
+            0,
+            90,
+            6,
+            0,
+            0,
+            BuildingEffect::MaxMana { amount: 60 },
+        ),
+    ]),
+};
+
+// Accumulator: +mana regen.
+pub const MANA_ACCUMULATOR: BuildingData = BuildingData {
+    building_type: BuildingType::ManaAccumulator,
+    levels: Levels([
+        level_with(
+            1,
+            1,
+            100,
+            10,
+            0,
+            0,
+            0,
+            25,
+            2,
+            0,
+            0,
+            BuildingEffect::ManaRegen { amount: 3 },
+        ),
+        level_with(
+            1,
+            1,
+            180,
+            25,
+            0,
+            0,
+            0,
+            45,
+            3,
+            0,
+            0,
+            BuildingEffect::ManaRegen { amount: 6 },
+        ),
+        level_with(
+            2,
+            2,
+            300,
+            45,
+            0,
+            0,
+            0,
+            75,
+            5,
+            0,
+            0,
+            BuildingEffect::ManaRegen { amount: 10 },
+        ),
+    ]),
+};
+
+// Soul collector: +mana regen for each enemy killed.
+pub const SOUL_COLLECTOR: BuildingData = BuildingData {
+    building_type: BuildingType::SoulCollector,
+    levels: Levels([
+        level_with(
+            1,
+            1,
+            90,
+            10,
+            0,
+            0,
+            0,
+            35,
+            3,
+            0,
+            0,
+            BuildingEffect::SoulCollector { mana_per_kill: 2 },
+        ),
+        level_with(
+            1,
+            1,
+            160,
+            20,
+            0,
+            0,
+            0,
+            60,
+            5,
+            0,
+            0,
+            BuildingEffect::SoulCollector { mana_per_kill: 4 },
+        ),
+        level_with(
+            2,
+            2,
+            260,
+            35,
+            0,
+            0,
+            0,
+            100,
+            8,
+            0,
+            0,
+            BuildingEffect::SoulCollector { mana_per_kill: 7 },
+        ),
+    ]),
+};
+
+// Infirmary: heals units between turns.
+pub const INFIRMARY: BuildingData = BuildingData {
+    building_type: BuildingType::Infirmary,
+    levels: Levels([
+        level_with(
+            1,
+            1,
+            150,
+            20,
+            0,
+            0,
+            0,
+            35,
+            3,
+            0,
+            0,
+            BuildingEffect::Heal { health: 5 },
+        ),
+        level_with(
+            2,
+            2,
+            270,
+            40,
+            0,
+            0,
+            0,
+            60,
+            5,
+            0,
+            0,
+            BuildingEffect::Heal { health: 10 },
+        ),
+        level_with(
+            2,
+            2,
+            430,
+            70,
+            0,
+            0,
+            0,
+            95,
+            8,
+            0,
+            0,
+            BuildingEffect::Heal { health: 20 },
+        ),
+    ]),
+};
+
+// Mana shield: separate building, shields units.
+pub const MANA_SHIELD: BuildingData = BuildingData {
+    building_type: BuildingType::ManaShield,
+    levels: Levels([
+        level_with(
+            1,
+            1,
+            140,
+            25,
+            0,
+            0,
+            0,
+            45,
+            4,
+            0,
+            0,
+            BuildingEffect::ManaShield { health: 10 },
+        ),
+        level_with(
+            1,
+            2,
+            250,
+            45,
+            0,
+            0,
+            0,
+            75,
+            7,
+            0,
+            0,
+            BuildingEffect::ManaShield { health: 20 },
+        ),
+        level_with(
+            2,
+            2,
+            400,
+            75,
+            0,
+            0,
+            0,
+            120,
+            11,
+            0,
+            0,
+            BuildingEffect::ManaShield { health: 35 },
+        ),
+    ]),
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_common_type_has_data() {
+        let types = [
+            BuildingType::Capital,
+            BuildingType::CapturedCity,
+            BuildingType::BarbarianCity,
+            BuildingType::House,
+            BuildingType::MediumBuilding,
+            BuildingType::LargeBuilding,
+            BuildingType::ResearchCenter,
+            BuildingType::Watchtower,
+            BuildingType::Beacon,
+            BuildingType::DarkIdol,
+            BuildingType::ProtectionTotem,
+            BuildingType::Ward,
+            BuildingType::Road,
+            BuildingType::Bridge,
+            BuildingType::TeleportGate,
+            BuildingType::Fortification,
+            BuildingType::Wall,
+            BuildingType::FieldCamp,
+            BuildingType::Mine,
+            BuildingType::RallyPoint,
+            BuildingType::Forge,
+            BuildingType::ManaSource,
+            BuildingType::ManaAccumulator,
+            BuildingType::SoulCollector,
+            BuildingType::Infirmary,
+            BuildingType::ManaShield,
+        ];
+
+        for building_type in types {
+            let data = BuildingData::from_type(building_type)
+                .unwrap_or_else(|| panic!("missing data for {building_type:?}"));
+            assert_eq!(data.building_type, building_type);
+            assert!(data.build_cost() > 0 || building_type == BuildingType::Capital);
+        }
+        assert!(BuildingData::from_type(BuildingType::UniqueRaceBuilding).is_none());
+    }
+
+    #[test]
+    fn paths_have_no_upgrades() {
+        for building_type in PATH_BUILDINGS {
+            assert!(!building_type.has_upgrades(), "{building_type:?}");
+            let data = BuildingData::from_type(building_type).unwrap();
+            assert!(!data.upgradable());
+            assert_eq!(data.levels.available_levels(false).len(), 1);
+        }
+        for building_type in [
+            BuildingType::Watchtower,
+            BuildingType::Beacon,
+            BuildingType::FieldCamp,
+            BuildingType::ManaSource,
+        ] {
+            assert!(building_type.has_upgrades(), "{building_type:?}");
+        }
+    }
+
+    #[test]
+    fn spawned_building_levels_match_types() {
+        assert_eq!(
+            RALLY_POINT.levels.available_levels(true).len(),
+            BUILDING_LEVELS
+        );
+        assert_eq!(
+            ROAD.levels.stats(BuildingLevel::Standard).effect(),
+            BuildingEffect::Road { movement_bonus: 1 }
+        );
+    }
+}

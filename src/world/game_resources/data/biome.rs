@@ -8,6 +8,7 @@ pub enum BiomeType {
     MediumBiome,
     LargeBiome,
     #[default]
+    // never use in logic, used only for initial generation
     Ground,
 }
 
