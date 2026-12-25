@@ -6,7 +6,11 @@
     unit_data: "core/races/stone_mages/units_data.ron",
     building_data: "core/races/stone_mages/building_data.ron",
 
-    //skill icons
+    // city icons
+    capital: "core/races/stone_mages/assets/building_icons/capital.png",
+    captured_city: "core/races/stone_mages/assets/building_icons/captured_city.png",
+
+    // skill icons
     damage_dealer_icons: [
         "core/races/stone_mages/assets/skill_icons/raise_skeleton.png",
         "core/races/stone_mages/assets/skill_icons/hamstring_cleave.png",
@@ -25,19 +29,4 @@
         "core/races/stone_mages/assets/skill_icons/bone_armor.png",
         "core/races/stone_mages/assets/skill_icons/grasp_of_abyss.png",
     ],
-
-    // building icons
-    helper_gather: "core/races/stone_mages/assets/building_icons/gather.png",
-    house: "core/races/stone_mages/assets/building_icons/house.png",
-    medium_building: "core/races/stone_mages/assets/building_icons/medium_building.png",
-    large_building: "core/races/stone_mages/assets/building_icons/large_building.png",
-    spawning_building: "core/races/stone_mages/assets/building_icons/spawning_building.png",
-    research_center: "core/races/stone_mages/assets/building_icons/research_center.png",
-    unique_building: "core/races/stone_mages/assets/building_icons/unique_building.png",
-
-    // units icons
-    dd_icon: "core/races/stone_mages/assets/unit_icons/dd.png",
-    support_icon: "core/races/stone_mages/assets/unit_icons/support.png",
-    skill_icon: "core/races/stone_mages/assets/unit_icons/skill.png",
-    helper_icon: "core/races/stone_mages/assets/unit_icons/helper.png",
 )

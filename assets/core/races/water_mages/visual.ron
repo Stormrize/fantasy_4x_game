@@ -1,6 +1,5 @@
 (
     //biome
-    water: "0.14, 0.42, 0.72",
     small_biome: "0.0, 0.99, 0.0",
     medium_biome: "0.0, 0.66, 0.0",
     large_biome: "0.0, 0.33, 0.0",
@@ -10,16 +9,9 @@
     medium_resource: "0.0, 0.66, 0.0",
     large_resource: "0.0, 0.99, 0.0",
 
-    //building
+    //race-specific buildings
     capital: "core/races/water_mages/assets/buildings/magic_castle.glb#Scene0",
     captured_city: "core/races/water_mages/assets/buildings/magic_castle.glb#Scene0",
-    barbarian_city: "core/races/water_mages/assets/buildings/magic_castle.glb#Scene0",
-    medium_building: "core/races/water_mages/assets/buildings/magic_castle.glb#Scene0",
-    large_building: "core/races/water_mages/assets/buildings/magic_castle.glb#Scene0",
-    spawning_building: "core/races/water_mages/assets/buildings/magic_castle.glb#Scene0",
-    house: "core/races/water_mages/assets/buildings/magic_castle.glb#Scene0",
-    research_center: "core/races/water_mages/assets/buildings/magic_castle.glb#Scene0",
-    unique_race_building: "core/races/water_mages/assets/buildings/magic_castle.glb#Scene0",
 
     //units
     damage_dealer: "core/races/water_mages/assets/units/dd.glb#Scene0",

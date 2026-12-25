@@ -6,6 +6,10 @@
     unit_data: "core/races/fire_mages/units_data.ron",
     building_data: "core/races/fire_mages/building_data.ron",
 
+    // city icons
+    capital: "core/races/fire_mages/assets/building_icons/capital.png",
+    captured_city: "core/races/fire_mages/assets/building_icons/captured_city.png",
+
     // skill icons
     damage_dealer_icons: [
         "core/races/fire_mages/assets/skill_icons/shield_slam.png",
@@ -25,19 +29,4 @@
         "core/races/fire_mages/assets/skill_icons/doom_brand.png",
         "core/races/fire_mages/assets/skill_icons/blood_sacrifice.png",
     ],
-
-    // building icons
-    helper_gather: "core/races/fire_mages/assets/building_icons/gather.png",
-    house: "core/races/fire_mages/assets/building_icons/house.png",
-    medium_building: "core/races/fire_mages/assets/building_icons/medium_building.png",
-    large_building: "core/races/fire_mages/assets/building_icons/large_building.png",
-    spawning_building: "core/races/fire_mages/assets/building_icons/spawning_building.png",
-    research_center: "core/races/fire_mages/assets/building_icons/research_center.png",
-    unique_building: "core/races/fire_mages/assets/building_icons/unique_building.png",
-
-    // unit icons
-    dd_icon: "core/races/fire_mages/assets/unit_icons/dd.png",
-    support_icon: "core/races/fire_mages/assets/unit_icons/support.png",
-    skill_icon: "core/races/fire_mages/assets/unit_icons/skill.png",
-    helper_icon: "core/races/fire_mages/assets/unit_icons/helper.png",
 )
