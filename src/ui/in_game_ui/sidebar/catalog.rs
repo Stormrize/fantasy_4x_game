@@ -75,7 +75,6 @@ pub fn ordered_races(ui: &UiConfig) -> Vec<PlayerRace> {
 pub struct RaceView<'a> {
     pub ui_data: Option<&'a UiRaceData>,
     pub units: Option<&'a UnitsData>,
-    buildings: Option<&'a crate::world::game_resources::data::building::BuildingsData>,
 }
 
 impl<'a> RaceView<'a> {
@@ -83,7 +82,6 @@ impl<'a> RaceView<'a> {
         Self {
             ui_data: ui.races_data.get(race),
             units: ui.units_data_of(race),
-            buildings: ui.buildings_data_of(race),
         }
     }
 
@@ -104,37 +102,18 @@ impl<'a> RaceView<'a> {
         self.abilities(unit_type).get(index)
     }
 
-    /// Level of a building type, including the race-specific one loaded from
-    /// the race asset. Common buildings come from the constants in
-    /// `data::building`.
+    /// Building data for a type (`data::building` constants).
     pub fn building(&self, building_type: BuildingType) -> Option<BuildingData> {
-        if building_type == BuildingType::UniqueRaceBuilding {
-            self.buildings.and_then(|data| {
-                data.0
-                    .iter()
-                    .find(|building| building.building_type == building_type)
-                    .cloned()
-            })
-        } else {
-            BuildingData::from_type(building_type)
-        }
+        BuildingData::from_type(building_type)
     }
 
-    /// Building types available to this race: the shared ones plus the
-    /// race-specific building when it is loaded.
+    /// Building types shown in the codex.
     pub fn building_types(&self) -> Vec<BuildingType> {
         let mut types = COMMON_BUILDINGS.to_vec();
         types.extend(EYE_AND_WILL_BUILDINGS);
         types.extend(PATH_BUILDINGS);
         types.extend(WAR_BUILDINGS);
         types.extend(SUPPORT_BUILDINGS);
-        if self.buildings.is_some_and(|data| {
-            data.0
-                .iter()
-                .any(|b| b.building_type == BuildingType::UniqueRaceBuilding)
-        }) {
-            types.push(BuildingType::UniqueRaceBuilding);
-        }
         types
     }
 

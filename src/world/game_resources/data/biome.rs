@@ -42,9 +42,9 @@ impl BiomeType {
     pub fn index(&self) -> usize {
         use BiomeType::*;
         match self {
-            SmallBiome => 1,
-            MediumBiome => 2,
-            LargeBiome => 3,
+            SmallBiome => 0,
+            MediumBiome => 1,
+            LargeBiome => 2,
             Ground => unreachable!(),
         }
     }

@@ -110,10 +110,6 @@ fn can_build(
             if biome.id != player_id || ctx.buildings_map.is_some(x, y) {
                 return false;
             }
-            // The unique building has no per-race data yet, so it is offered everywhere.
-            if matches!(building, BuildingType::UniqueRaceBuilding) {
-                return true;
-            }
             if !biome_matches(building, biome.biome_type) {
                 return false;
             }

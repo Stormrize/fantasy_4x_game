@@ -127,7 +127,6 @@ mod tests {
             BuildingType::MediumBuilding,
             BuildingType::LargeBuilding,
             BuildingType::ResearchCenter,
-            BuildingType::UniqueRaceBuilding,
             BuildingType::Watchtower,
             BuildingType::Beacon,
             BuildingType::DarkIdol,

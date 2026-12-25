@@ -21,7 +21,7 @@ pub fn spawn(
     unit_type: UnitType,
 ) {
     let view = RaceView::new(ui, race);
-    let icon = view.ui_data.map(|data| data.unit_image(unit_type));
+    let icon = ui.icons.unit_image(unit_type);
     let accent = labels::unit_accent(unit_type);
 
     widgets::spawn_detail_header(

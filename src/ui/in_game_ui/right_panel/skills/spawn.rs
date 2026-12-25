@@ -25,15 +25,13 @@ const STRIKE_SPAN: f32 = 141.421_36;
 const STRIKE_LEFT: f32 = -20.710_678;
 const STRIKE_THICKNESS: f32 = 2.0;
 
-/// Buildings offered to a builder, in display order. The unique building is a
-/// placeholder until the race-specific architecture exists.
-const BUILDINGS: [BuildingType; 6] = [
+/// Buildings offered to a builder, in display order.
+const BUILDINGS: [BuildingType; 5] = [
     BuildingType::House,
     BuildingType::MediumBuilding,
     BuildingType::LargeBuilding,
     BuildingType::RallyPoint,
     BuildingType::ResearchCenter,
-    BuildingType::UniqueRaceBuilding,
 ];
 
 pub(crate) fn spawn_command_panel(commands: &mut Commands, parent: Entity) {

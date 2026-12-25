@@ -25,6 +25,14 @@ impl LayerVisual {
     }
 }
 
+/// Building remembered on a tile. The type selects the shared model, while the
+/// race supplies the per-race capital / captured city model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuildingVisual {
+    pub race: PlayerRace,
+    pub building_type: BuildingType,
+}
+
 /// Everything the local player last saw on a single tile while it was fully
 /// visible. Tiles that were only explored (general visibility) are rendered
 /// from this snapshot instead of the live maps.
@@ -32,7 +40,7 @@ impl LayerVisual {
 pub struct TileMemory {
     pub terrain: Option<LayerVisual>,
     pub resource: Option<LayerVisual>,
-    pub building: Option<LayerVisual>,
+    pub building: Option<BuildingVisual>,
     pub unit: Option<LayerVisual>,
 }
 
@@ -191,7 +199,10 @@ pub fn update_fog_memory(
                     .buildings
                     .get(row, col)
                     .and_then(|entity| buildings_query.get(entity).ok())
-                    .map(|(race, building_type)| LayerVisual::new(race, building_type.index()));
+                    .map(|(race, building_type)| BuildingVisual {
+                        race: race.clone(),
+                        building_type: *building_type,
+                    });
 
                 tile.unit = world
                     .units

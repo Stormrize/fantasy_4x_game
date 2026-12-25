@@ -27,9 +27,7 @@ pub fn spawn(
         return;
     };
 
-    let icon = view
-        .ui_data
-        .and_then(|data| data.building_image(building_type));
+    let icon = ui.icons.building_image(view.ui_data, building_type);
     let accent = labels::category_accent(Category::Buildings);
 
     widgets::spawn_detail_header(

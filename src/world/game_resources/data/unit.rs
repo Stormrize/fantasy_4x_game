@@ -23,7 +23,7 @@ impl UnitLevel {
     }
 }
 
-#[derive(Component, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[derive(Component, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum UnitType {
     Support,
     DamageDealer,
@@ -32,6 +32,13 @@ pub enum UnitType {
 }
 
 impl UnitType {
+    pub const ALL: [UnitType; 4] = [
+        UnitType::DamageDealer,
+        UnitType::Support,
+        UnitType::Skill,
+        UnitType::Helper,
+    ];
+
     pub fn index(&self) -> usize {
         use UnitType::*;
         match self {
@@ -39,6 +46,17 @@ impl UnitType {
             Support => 1,
             Skill => 2,
             Helper => 3,
+        }
+    }
+
+    /// Shared unit archetype icon, relative to `assets/`.
+    pub fn icon_path(&self) -> &'static str {
+        use UnitType::*;
+        match self {
+            DamageDealer => "core/shared/icons/dd.png",
+            Support => "core/shared/icons/support.png",
+            Skill => "core/shared/icons/skill.png",
+            Helper => "core/shared/icons/helper.png",
         }
     }
 }

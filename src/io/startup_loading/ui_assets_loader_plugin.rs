@@ -40,24 +40,13 @@ pub struct RawRaceData {
     pub visual_path: String,
     pub unit_data: String,
     pub building_data: String,
+    // city icons
+    pub capital: String,
+    pub captured_city: String,
     // skill icons
     pub damage_dealer_icons: Vec<String>,
     pub support_icons: Vec<String>,
     pub skill_icons: Vec<String>,
-    // gather icon
-    pub helper_gather: String,
-    // building icons
-    pub house: String,
-    pub medium_building: String,
-    pub large_building: String,
-    pub spawning_building: String,
-    pub research_center: String,
-    pub unique_building: String,
-    // unit icons
-    pub dd_icon: String,
-    pub support_icon: String,
-    pub skill_icon: String,
-    pub helper_icon: String,
 }
 
 /// Loading registry for per-race UI data. It is folded into [`UiConfig`] once
@@ -70,7 +59,10 @@ pub struct RacesUiData {
 }
 
 // loading systems
-fn start_loading_races(asset_server: Res<AssetServer>, mut races_ui_registry: ResMut<RacesUiData>) {
+fn start_loading_races(
+    asset_server: Res<AssetServer>,
+    mut races_ui_registry: ResMut<RacesUiData>,
+) {
     for content in RACE_MANIFEST_CONTENTS {
         let data = ron::from_str::<RawRaceData>(content).unwrap();
 
@@ -81,6 +73,8 @@ fn start_loading_races(asset_server: Res<AssetServer>, mut races_ui_registry: Re
             visual_path: data.visual_path,
             unit_data_path: data.unit_data,
             building_data_path: data.building_data,
+            capital: asset_server.load(&data.capital),
+            captured_city: asset_server.load(&data.captured_city),
             damage_dealer_icons: data
                 .damage_dealer_icons
                 .iter()
@@ -98,19 +92,6 @@ fn start_loading_races(asset_server: Res<AssetServer>, mut races_ui_registry: Re
                 .iter()
                 .map(|icon_path| asset_server.load(icon_path))
                 .collect::<Vec<_>>(),
-
-            helper_gather: asset_server.load(&data.helper_gather),
-            house: asset_server.load(&data.house),
-            medium_building: asset_server.load(&data.medium_building),
-            large_building: asset_server.load(&data.large_building),
-            spawning_building: asset_server.load(&data.spawning_building),
-            research_center: asset_server.load(&data.research_center),
-            unique_building: asset_server.load(&data.unique_building),
-
-            dd_icon: asset_server.load(&data.dd_icon),
-            support_icon: asset_server.load(&data.support_icon),
-            skill_icon: asset_server.load(&data.skill_icon),
-            helper_icon: asset_server.load(&data.helper_icon),
         };
 
         races_ui_registry
@@ -180,5 +161,51 @@ impl Plugin for RaceManifestsLoader {
                     .chain()
                     .run_if(in_state(RaceLoadingState::Loading)),
             );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::game_resources::data::building::BuildingsData;
+    use std::path::{Path, PathBuf};
+
+    fn asset_path(path: &str) -> PathBuf {
+        Path::new("assets").join(path.split('#').next().unwrap_or(path))
+    }
+
+    fn assert_asset(path: &str) {
+        let full = asset_path(path);
+        assert!(full.exists(), "missing asset: {}", full.display());
+    }
+
+    #[test]
+    fn race_manifests_parse_and_assets_exist() {
+        for content in RACE_MANIFEST_CONTENTS {
+            let data = ron::from_str::<RawRaceData>(content).unwrap();
+
+            for path in [
+                &data.ui_icon_path,
+                &data.visual_path,
+                &data.unit_data,
+                &data.building_data,
+                &data.capital,
+                &data.captured_city,
+            ] {
+                assert_asset(path);
+            }
+            for path in data
+                .damage_dealer_icons
+                .iter()
+                .chain(data.support_icons.iter())
+                .chain(data.skill_icons.iter())
+            {
+                assert_asset(path);
+            }
+
+            let building_data = std::fs::read_to_string(asset_path(&data.building_data)).unwrap();
+            let parsed: BuildingsData = ron::from_str(&building_data).unwrap();
+            assert!(parsed.0.is_empty(), "unexpected per-race buildings");
+        }
     }
 }

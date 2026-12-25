@@ -32,7 +32,7 @@ impl BuildingLevel {
 /// Tree branch the building belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BuildingBranch {
-    /// Cities and the race's unique building.
+    /// Cities and capitals.
     Core,
     /// Legacy economic / biome buildings.
     Economy,
@@ -103,7 +103,7 @@ pub enum BuildingEffect {
     ManaShield { health: u16 },
 }
 
-#[derive(Component, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Component, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BuildingType {
     // --- Existing cities and economy ---
     Capital,
@@ -113,7 +113,6 @@ pub enum BuildingType {
     MediumBuilding,
     LargeBuilding,
     ResearchCenter,
-    UniqueRaceBuilding, // read from config
 
     // --- Eye and Will ---
     Watchtower,
@@ -141,6 +140,38 @@ pub enum BuildingType {
     SoulCollector,
     Infirmary,
     ManaShield,
+}
+
+impl BuildingType {
+    /// Every building type in declaration order.
+    pub const ALL: [BuildingType; 26] = [
+        BuildingType::Capital,
+        BuildingType::CapturedCity,
+        BuildingType::BarbarianCity,
+        BuildingType::House,
+        BuildingType::MediumBuilding,
+        BuildingType::LargeBuilding,
+        BuildingType::ResearchCenter,
+        BuildingType::Watchtower,
+        BuildingType::Beacon,
+        BuildingType::DarkIdol,
+        BuildingType::ProtectionTotem,
+        BuildingType::Ward,
+        BuildingType::Road,
+        BuildingType::Bridge,
+        BuildingType::TeleportGate,
+        BuildingType::Fortification,
+        BuildingType::Wall,
+        BuildingType::FieldCamp,
+        BuildingType::Mine,
+        BuildingType::RallyPoint,
+        BuildingType::Forge,
+        BuildingType::ManaSource,
+        BuildingType::ManaAccumulator,
+        BuildingType::SoulCollector,
+        BuildingType::Infirmary,
+        BuildingType::ManaShield,
+    ];
 }
 
 pub const EYE_AND_WILL_BUILDINGS: [BuildingType; 5] = [
@@ -175,21 +206,70 @@ pub const SUPPORT_BUILDINGS: [BuildingType; 5] = [
 ];
 
 impl BuildingType {
-    /// Index of the visual model in `RaceAssets::buildings` (currently 9).
-    /// New buildings reuse the closest existing models for now.
-    pub fn index(&self) -> usize {
+    /// Model path for buildings shared by every race, relative to `assets/`.
+    /// `Capital` and `CapturedCity` are race-specific and return `None`.
+    pub fn shared_model_path(&self) -> Option<&'static str> {
         use BuildingType::*;
-        match self {
-            Capital => 0,
-            CapturedCity => 1,
-            BarbarianCity => 2,
-            FieldCamp | Mine | RallyPoint | Forge => 3,
-            House | Road | Bridge | Fortification | Wall => 4,
-            MediumBuilding | ManaSource | ManaAccumulator | SoulCollector => 5,
-            LargeBuilding | Watchtower | Beacon | DarkIdol | ProtectionTotem | Ward => 6,
-            ResearchCenter | Infirmary | ManaShield => 7,
-            UniqueRaceBuilding | TeleportGate => 8,
-        }
+        Some(match self {
+            Capital | CapturedCity => return None,
+            BarbarianCity => "models/barbarian_city.glb#Scene0",
+            House => "models/house.glb#Scene0",
+            MediumBuilding => "models/medium_building.glb#Scene0",
+            LargeBuilding => "models/large_building.glb#Scene0",
+            ResearchCenter => "models/research_center.glb#Scene0",
+            Watchtower => "models/watchtower.glb#Scene0",
+            Beacon => "models/beacon.glb#Scene0",
+            DarkIdol => "models/dark_idol.glb#Scene0",
+            ProtectionTotem => "models/protection_totem.glb#Scene0",
+            Ward => "models/ward.glb#Scene0",
+            Road => "models/road.glb#Scene0",
+            Bridge => "models/bridge.glb#Scene0",
+            TeleportGate => "models/teleport_gate.glb#Scene0",
+            Fortification => "models/fortification.glb#Scene0",
+            Wall => "models/wall.glb#Scene0",
+            FieldCamp => "models/field_camp.glb#Scene0",
+            Mine => "models/mine.glb#Scene0",
+            RallyPoint => "models/rally_point.glb#Scene0",
+            Forge => "models/forge.glb#Scene0",
+            ManaSource => "models/mana_source.glb#Scene0",
+            ManaAccumulator => "models/mana_accumulator.glb#Scene0",
+            SoulCollector => "models/soul_collector.glb#Scene0",
+            Infirmary => "models/infirmary.glb#Scene0",
+            ManaShield => "models/mana_shield.glb#Scene0",
+        })
+    }
+
+    /// Icon path for shared building icons, relative to `assets/`.
+    /// `Capital` and `CapturedCity` icons are race-specific and return `None`.
+    pub fn icon_path(&self) -> Option<&'static str> {
+        use BuildingType::*;
+        Some(match self {
+            Capital | CapturedCity => return None,
+            BarbarianCity => "models/previews/barbarian_city.png",
+            House => "models/previews/house.png",
+            MediumBuilding => "models/previews/medium_building.png",
+            LargeBuilding => "models/previews/large_building.png",
+            ResearchCenter => "models/previews/research_center.png",
+            Watchtower => "models/previews/watchtower.png",
+            Beacon => "models/previews/beacon.png",
+            DarkIdol => "models/previews/dark_idol.png",
+            ProtectionTotem => "models/previews/protection_totem.png",
+            Ward => "models/previews/ward.png",
+            Road => "models/previews/road.png",
+            Bridge => "models/previews/bridge.png",
+            TeleportGate => "models/previews/teleport_gate.png",
+            Fortification => "models/previews/fortification.png",
+            Wall => "models/previews/wall.png",
+            FieldCamp => "models/previews/field_camp.png",
+            Mine => "models/previews/mine.png",
+            RallyPoint => "models/previews/rally_point.png",
+            Forge => "models/previews/forge.png",
+            ManaSource => "models/previews/mana_source.png",
+            ManaAccumulator => "models/previews/mana_accumulator.png",
+            SoulCollector => "models/previews/soul_collector.png",
+            Infirmary => "models/previews/infirmary.png",
+            ManaShield => "models/previews/mana_shield.png",
+        })
     }
 
     pub fn branch(&self) -> BuildingBranch {
@@ -197,7 +277,6 @@ impl BuildingType {
         match self {
             Capital | CapturedCity | BarbarianCity => BuildingBranch::Core,
             House | MediumBuilding | LargeBuilding | ResearchCenter => BuildingBranch::Economy,
-            UniqueRaceBuilding => BuildingBranch::Core,
             Watchtower | Beacon | DarkIdol | ProtectionTotem | Ward => BuildingBranch::EyeAndWill,
             Road | Bridge | TeleportGate | Fortification | Wall => BuildingBranch::Paths,
             FieldCamp | Mine | RallyPoint | Forge => BuildingBranch::War,
@@ -218,9 +297,7 @@ impl BuildingType {
             // New branches are not tied to a biome size, but require an owned biome.
             Watchtower | Beacon | DarkIdol | ProtectionTotem | Ward | Road | TeleportGate
             | Wall | FieldCamp | Mine | RallyPoint | Forge | ManaSource | ManaAccumulator
-            | SoulCollector | Infirmary | ManaShield | UniqueRaceBuilding => {
-                BuildingPlacement::AnyOwnedBiome
-            }
+            | SoulCollector | Infirmary | ManaShield => BuildingPlacement::AnyOwnedBiome,
             Capital | CapturedCity | BarbarianCity => BuildingPlacement::AnyOwnedBiome,
         }
     }
@@ -360,8 +437,7 @@ impl BuildingData {
         self.building_type.has_upgrades()
     }
 
-    /// Building data by its type. `UniqueRaceBuilding` is read from race configs,
-    /// so it is unavailable here.
+    /// Building data by its type.
     pub fn from_type(building_type: BuildingType) -> Option<Self> {
         Some(match building_type {
             BuildingType::Capital => CAPITAL,
@@ -372,7 +448,6 @@ impl BuildingData {
             BuildingType::MediumBuilding => MEDIUM_BUILDING,
             BuildingType::LargeBuilding => LARGE_BUILDING,
             BuildingType::ResearchCenter => RESEARCH_CENTER,
-            BuildingType::UniqueRaceBuilding => return None,
             BuildingType::Watchtower => WATCHTOWER,
             BuildingType::Beacon => BEACON,
             BuildingType::DarkIdol => DARK_IDOL,
@@ -1316,42 +1391,32 @@ mod tests {
 
     #[test]
     fn every_common_type_has_data() {
-        let types = [
-            BuildingType::Capital,
-            BuildingType::CapturedCity,
-            BuildingType::BarbarianCity,
-            BuildingType::House,
-            BuildingType::MediumBuilding,
-            BuildingType::LargeBuilding,
-            BuildingType::ResearchCenter,
-            BuildingType::Watchtower,
-            BuildingType::Beacon,
-            BuildingType::DarkIdol,
-            BuildingType::ProtectionTotem,
-            BuildingType::Ward,
-            BuildingType::Road,
-            BuildingType::Bridge,
-            BuildingType::TeleportGate,
-            BuildingType::Fortification,
-            BuildingType::Wall,
-            BuildingType::FieldCamp,
-            BuildingType::Mine,
-            BuildingType::RallyPoint,
-            BuildingType::Forge,
-            BuildingType::ManaSource,
-            BuildingType::ManaAccumulator,
-            BuildingType::SoulCollector,
-            BuildingType::Infirmary,
-            BuildingType::ManaShield,
-        ];
-
-        for building_type in types {
+        for building_type in BuildingType::ALL {
             let data = BuildingData::from_type(building_type)
                 .unwrap_or_else(|| panic!("missing data for {building_type:?}"));
             assert_eq!(data.building_type, building_type);
             assert!(data.build_cost() > 0 || building_type == BuildingType::Capital);
         }
-        assert!(BuildingData::from_type(BuildingType::UniqueRaceBuilding).is_none());
+    }
+
+    #[test]
+    fn shared_assets_cover_non_city_buildings() {
+        for building_type in BuildingType::ALL {
+            let is_city = matches!(
+                building_type,
+                BuildingType::Capital | BuildingType::CapturedCity
+            );
+            assert_eq!(
+                building_type.shared_model_path().is_some(),
+                !is_city,
+                "model path for {building_type:?}"
+            );
+            assert_eq!(
+                building_type.icon_path().is_some(),
+                !is_city,
+                "icon path for {building_type:?}"
+            );
+        }
     }
 
     #[test]

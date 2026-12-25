@@ -501,7 +501,6 @@ fn building_key(building_type: BuildingType) -> &'static str {
         BuildingType::MediumBuilding => "building_medium",
         BuildingType::LargeBuilding => "building_large",
         BuildingType::ResearchCenter => "building_research",
-        BuildingType::UniqueRaceBuilding => "building_unique",
         BuildingType::Watchtower => "building_watchtower",
         BuildingType::Beacon => "building_beacon",
         BuildingType::DarkIdol => "building_dark_idol",

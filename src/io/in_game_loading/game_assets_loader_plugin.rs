@@ -7,6 +7,7 @@ use bevy::prelude::{
 use bevy_common_assets::ron::RonAssetPlugin;
 use serde::Deserialize;
 
+use crate::io::in_game_loading::building_assets_loader_plugin::BuildingAssets;
 use crate::io::loading_utils::{all_data_loaded, all_handles_loaded};
 use crate::world::game_configs::{ConfigType, UiConfig};
 use crate::world::game_resources::data::visual_race_data::RaceAssets;
@@ -19,7 +20,6 @@ use crate::world::{
 #[derive(Asset, TypePath, Deserialize, Debug, Clone)]
 pub struct RawRaceAssets {
     //biome
-    pub water: String,
     pub small_biome: String,
     pub medium_biome: String,
     pub large_biome: String,
@@ -29,16 +29,9 @@ pub struct RawRaceAssets {
     pub medium_resource: String,
     pub large_resource: String,
 
-    //building
+    //race-specific buildings
     pub capital: String,
     pub captured_city: String,
-    pub barbarian_city: String,
-    pub medium_building: String,
-    pub large_building: String,
-    pub spawning_building: String,
-    pub house: String,
-    pub research_center: String,
-    pub unique_race_building: String,
 
     //units
     pub damage_dealer: String,
@@ -93,6 +86,8 @@ fn start_loading_game_assets(
             load_raw_game_assets(allowed_races, &races_ui_registry, &asset_server, &mut vec);
         }
     }
+    commands.insert_resource(BuildingAssets::load(&asset_server));
+
     println!("started loading game assets");
     commands.insert_resource(RawRacesAssetsData(vec));
 }
@@ -115,10 +110,6 @@ fn load_assets(
         let fallback_visual_race_data = RaceAssets {
             biomes: [
                 materials.add(StandardMaterial {
-                    base_color: parse_color(parse_string(&race_asset.water)),
-                    ..default()
-                }),
-                materials.add(StandardMaterial {
                     base_color: parse_color(parse_string(&race_asset.small_biome)),
                     ..default()
                 }),
@@ -135,12 +126,6 @@ fn load_assets(
             resources: [
                 materials.add(StandardMaterial {
                     base_color: parse_color(parse_string(&race_asset.small_resource)),
-                    // emissive: LinearRgba {
-                    //     red: 40.0,
-                    //     green: 0.0,
-                    //     blue: 0.0,
-                    //     alpha: 1.0,
-                    // },
                     ..default()
                 }),
                 materials.add(StandardMaterial {
@@ -173,13 +158,6 @@ fn load_assets(
             buildings: [
                 asset_server.load(&race_asset.capital),
                 asset_server.load(&race_asset.captured_city),
-                asset_server.load(&race_asset.barbarian_city),
-                asset_server.load(&race_asset.medium_building),
-                asset_server.load(&race_asset.large_building),
-                asset_server.load(&race_asset.spawning_building),
-                asset_server.load(&race_asset.house),
-                asset_server.load(&race_asset.research_center),
-                asset_server.load(&race_asset.unique_race_building),
             ],
 
             units: [
@@ -239,23 +217,26 @@ fn parse_color(color: Option<Color>) -> Color {
 
 fn all_game_assets_loaded(
     races_assets_registry: &RacesAssetsRegistry,
+    building_assets: &BuildingAssets,
     asset_server: &AssetServer,
 ) -> bool {
     all_handles_loaded(
         races_assets_registry
             .0
             .values()
-            .flat_map(|race_assets| race_assets.handles()),
+            .flat_map(|race_assets| race_assets.handles())
+            .chain(building_assets.handles()),
         asset_server,
     )
 }
 
 fn game_assets_ready(
     assets_registry: Res<RacesAssetsRegistry>,
+    building_assets: Res<BuildingAssets>,
     asset_server: Res<AssetServer>,
     mut next_state: ResMut<NextState<GameAssetsLoadingState>>,
 ) {
-    if all_game_assets_loaded(&assets_registry, &asset_server) {
+    if all_game_assets_loaded(&assets_registry, &building_assets, &asset_server) {
         println!("Game assets loaded");
         next_state.set(GameAssetsLoadingState::Ready);
     }
@@ -278,6 +259,7 @@ impl Plugin for GameAssetsLoader {
         app.init_state::<GameAssetsLoadingState>()
             .init_resource::<RawRacesAssetsData>()
             .init_resource::<RacesAssetsRegistry>()
+            .init_resource::<BuildingAssets>()
             .add_plugins(RonAssetPlugin::<RawRaceAssets>::new(&["ron"]))
             .add_systems(
                 OnEnter(GameAssetsLoadingState::Loading),
@@ -290,5 +272,49 @@ impl Plugin for GameAssetsLoader {
                     game_assets_ready.run_if(in_state(GameAssetsLoadingState::AssetsLoading)),
                 ),
             );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn assert_asset(path: &str) {
+        let file = path.split('#').next().unwrap_or(path);
+        let full = Path::new("assets").join(file);
+        assert!(full.exists(), "missing asset: {}", full.display());
+    }
+
+    #[test]
+    fn race_visual_assets_parse_and_exist() {
+        let races = ["barbarian", "fire_mages", "stone_mages", "water_mages"];
+
+        for race in races {
+            let path = format!("assets/core/races/{race}/visual.ron");
+            let content = std::fs::read_to_string(&path).unwrap();
+            let data = ron::from_str::<RawRaceAssets>(&content).unwrap();
+
+            for asset in [&data.small_biome, &data.medium_biome, &data.large_biome] {
+                assert!(asset.split(',').count() == 3, "invalid color {asset}");
+            }
+            for asset in [
+                &data.small_resource,
+                &data.medium_resource,
+                &data.large_resource,
+            ] {
+                assert!(asset.split(',').count() == 3, "invalid color {asset}");
+            }
+            for asset in [
+                &data.capital,
+                &data.captured_city,
+                &data.damage_dealer,
+                &data.support,
+                &data.skill,
+                &data.helper,
+            ] {
+                assert_asset(asset);
+            }
+        }
     }
 }

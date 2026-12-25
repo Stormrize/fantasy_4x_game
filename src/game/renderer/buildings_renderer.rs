@@ -3,6 +3,7 @@ use bevy::prelude::{Commands, Entity, Handle, IVec2, Transform, WorldAsset, Worl
 
 use crate::game::renderer::fog_memory::FogMemory;
 use crate::world::game_configs::RenderConfig;
+use crate::world::game_resources::data::building::BuildingType;
 use crate::world::hex;
 
 pub struct SpawnedBuildingsMeshes {
@@ -39,11 +40,23 @@ pub fn spawn_buildings_meshes(
                 continue;
             };
 
-            let Some(race_assets) = config.assets_registry.get(&building.race) else {
-                continue;
+            let handle = match building.building_type {
+                BuildingType::Capital | BuildingType::CapturedCity => {
+                    let Some(race_assets) = config.assets_registry.get(&building.race) else {
+                        continue;
+                    };
+                    let Some(handle) = race_assets.get_building(building.building_type) else {
+                        continue;
+                    };
+                    handle
+                }
+                building_type => {
+                    let Some(handle) = config.building_assets.get(&building_type).cloned() else {
+                        continue;
+                    };
+                    handle
+                }
             };
-
-            let handle = race_assets.get_building(building.index);
 
             let center = hex::tile_center(row, col, tile_size);
 

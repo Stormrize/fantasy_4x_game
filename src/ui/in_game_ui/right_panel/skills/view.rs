@@ -196,11 +196,7 @@ fn spawn_view(unit_type: UnitType, view: &CommandView, ctx: &CommandContext<'_, 
         .map(|(_, building, level)| (building, level));
     let available = spawn_available(ctx, offer, view.race.as_ref(), unit_type);
 
-    let icon = view
-        .race
-        .as_ref()
-        .and_then(|race| ctx.races.races_data.get(race))
-        .map(|data| data.unit_image(unit_type));
+    let icon = ctx.races.icons.unit_image(unit_type);
 
     SlotView {
         icon,
@@ -216,10 +212,10 @@ fn spawn_view(unit_type: UnitType, view: &CommandView, ctx: &CommandContext<'_, 
 }
 
 fn helper_icon(races: &UiConfig, race: &PlayerRace, kind: SlotKind) -> Option<Handle<Image>> {
-    let data = races.races_data.get(race)?;
+    let data = races.races_data.get(race);
     match kind {
-        SlotKind::Gather => Some(data.helper_gather_image()),
-        SlotKind::Build(building) => data.building_image(building),
+        SlotKind::Gather => Some(races.icons.gather_image()),
+        SlotKind::Build(building) => races.icons.building_image(data, building),
         _ => None,
     }
 }

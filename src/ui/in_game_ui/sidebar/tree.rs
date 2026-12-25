@@ -111,7 +111,7 @@ fn spawn_category(
                     ui,
                     language,
                     GlossaryNode::Building(race.clone(), building),
-                    view.ui_data.and_then(|data| data.building_image(building)),
+                    ui.icons.building_image(view.ui_data, building),
                     labels::building_key(building),
                     labels::category_accent(category),
                     2,
@@ -172,7 +172,7 @@ fn spawn_category(
         }
         Category::Units => {
             for unit_type in UNIT_TYPES {
-                let icon = view.ui_data.map(|data| data.unit_image(unit_type));
+                let icon = ui.icons.unit_image(unit_type);
                 spawn_leaf(
                     commands,
                     parts.body,
