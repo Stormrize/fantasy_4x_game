@@ -1,3 +1,4 @@
+mod boss_generation;
 mod fog_generator;
 mod races_generation;
 mod resource_generator;
@@ -5,6 +6,7 @@ mod terrain_generator;
 mod units_generator;
 use std::fmt::Debug;
 
+use crate::generation::boss_generation::generate_bosses::BossMapNoBevy;
 use crate::generation::races_generation::capitals_generation::{CapitalsPos, PlayerInfluenceMap};
 use crate::generation::races_generation::generate_cities::BuildingMapNoBevy;
 use crate::generation::terrain_generator::PerlinPlaceholder;
@@ -13,8 +15,10 @@ use crate::world::components::{MapShape, MapSize};
 use crate::world::{
     game_configs::{ConfigType, GameModeConfig, GenerationConfig},
     game_resources::{
+        boss_map::BossMap,
         building_map::BuildingMap,
         data::{
+            boss::Boss,
             buffs_and_debuffs::{Buffs, Debuffs},
             building::{
                 BARBARIAN_CITY, Building, BuildingLevel, BuildingType, CAPITAL, CAPTURED_CITY,
@@ -49,6 +53,7 @@ struct GeneratedMapResources {
     pub resources: ResourceMap,
     pub fog: FogMap,
     pub buildings: BuildingMapNoBevy,
+    pub bosses: BossMapNoBevy,
     pub units: UnitsMapNoBevy,
 }
 
@@ -66,7 +71,8 @@ fn generate_map_resources(config: &GenerationConfig) -> GeneratedMapResources {
     terrain.final_terrain_map(config, &perlin, &influence_map);
     let fog = FogMap::new(config, &capitals_pos);
     let buildings = BuildingMapNoBevy::new(config, &capitals_pos, &terrain);
-    let resources = ResourceMap::new(config, &terrain, &buildings);
+    let bosses = BossMapNoBevy::new(config, &terrain, &buildings);
+    let resources = ResourceMap::new(config, &terrain, &buildings, &bosses);
     let units = UnitsMapNoBevy::new(config, &capitals_pos);
 
     GeneratedMapResources {
@@ -74,6 +80,7 @@ fn generate_map_resources(config: &GenerationConfig) -> GeneratedMapResources {
         resources,
         fog,
         buildings,
+        bosses,
         units,
     }
 }
@@ -132,6 +139,8 @@ fn poll_map_generation(mut commands: Commands, task: &mut MapGenerationTask) -> 
         commands.insert_resource(units_map);
         let buildings_map = spawn_building(generated.buildings, &mut commands);
         commands.insert_resource(buildings_map);
+        let bosses_map = spawn_bosses(generated.bosses, &mut commands);
+        commands.insert_resource(bosses_map);
         commands.remove_resource::<MapGenerationTask>();
         true
     } else {
@@ -152,6 +161,8 @@ fn poll_get_map(mut commands: Commands, task: &mut GetMapTask) -> Result<bool, E
         commands.insert_resource(units_map);
         let buildings_map = spawn_building(generated.buildings, &mut commands);
         commands.insert_resource(buildings_map);
+        let bosses_map = spawn_bosses(generated.bosses, &mut commands);
+        commands.insert_resource(bosses_map);
         commands.remove_resource::<GetMapTask>();
 
         Ok(true)
@@ -228,6 +239,25 @@ fn spawn_building(
     BuildingMap {
         map: buildings_map,
         size: buildings_map_no_bevy.size,
+    }
+}
+
+fn spawn_bosses(bosses_map_no_bevy: BossMapNoBevy, commands: &mut Commands) -> BossMap {
+    let mut bosses_map = Vec::<Option<Entity>>::with_capacity(bosses_map_no_bevy.size);
+
+    for boss in bosses_map_no_bevy.bosses.into_iter() {
+        let Some(boss) = boss else {
+            bosses_map.push(None);
+            continue;
+        };
+        let entity = commands
+            .spawn(Boss::new(boss.id, boss.player_race, boss.boss_type))
+            .id();
+        bosses_map.push(Some(entity));
+    }
+    BossMap {
+        map: bosses_map,
+        size: bosses_map_no_bevy.size,
     }
 }
 

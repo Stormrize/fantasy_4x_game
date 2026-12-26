@@ -1,4 +1,5 @@
 pub mod biome;
+pub mod boss;
 pub mod buffs_and_debuffs;
 pub mod building;
 pub mod icons;

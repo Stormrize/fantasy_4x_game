@@ -6,6 +6,7 @@ use crate::world::game_resources::unit_map::UnitsMap;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::Res;
 
+pub mod boss_map;
 pub mod building_map;
 pub mod data;
 pub mod fog_map;

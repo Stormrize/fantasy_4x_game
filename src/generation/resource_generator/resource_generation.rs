@@ -2,13 +2,16 @@ use rand::{RngExt, SeedableRng, seq::SliceRandom};
 use rand_chacha::ChaCha8Rng;
 
 use crate::{
-    generation::races_generation::generate_cities::BuildingMapNoBevy,
+    generation::{
+        boss_generation::generate_bosses::BossMapNoBevy,
+        races_generation::generate_cities::BuildingMapNoBevy,
+    },
     world::{
         game_configs::GenerationConfig,
         game_resources::{
             data::{
                 biome::BiomeType,
-                resource::{CommonKind, CommonResource, RareKind, RareResource, ResourceType},
+                resource::{CommonKind, CommonResource},
             },
             resource_map::ResourceMap,
             terrain_map::TerrainMap,
@@ -22,14 +25,8 @@ pub struct ResourceWindow;
 
 impl ResourceWindow {
     pub const COMMON: usize = 3;
-}
-
-pub struct RareSpawn;
-
-impl RareSpawn {
-    pub const TILES_PER_RESOURCE: usize = 20;
-    pub const MAX_TOTAL: usize = 16;
-    pub const MIN_DISTANCE: usize = 8;
+    /// Resources never spawn within this hex radius (inclusive) of a boss.
+    pub const BOSS_CLEARANCE: u16 = 2;
 }
 
 impl ResourceMap {
@@ -37,15 +34,13 @@ impl ResourceMap {
         config: &GenerationConfig,
         terrain: &TerrainMap,
         buildings: &BuildingMapNoBevy,
+        bosses: &BossMapNoBevy,
     ) -> Self {
         let mut rng = ChaCha8Rng::seed_from_u64(config.seed as u64);
         let size = config.terrain_size;
-        let mut map: Vec<Option<ResourceType>> = vec![None; size * size];
+        let mut map: Vec<Option<CommonResource>> = vec![None; size * size];
 
-        // First the common ones (the order of calls matters for seed determinism),
-        // then the rare ones: they do not alter the layout of the common ones.
-        generate_common(&mut map, terrain, buildings, size, &mut rng);
-        generate_rare(&mut map, terrain, buildings, size, &mut rng);
+        generate_common(&mut map, terrain, buildings, bosses, size, &mut rng);
 
         Self { map, size }
     }
@@ -54,12 +49,14 @@ impl ResourceMap {
 // Common: food / gold / science per biome
 
 fn generate_common(
-    map: &mut [Option<ResourceType>],
+    map: &mut [Option<CommonResource>],
     terrain: &TerrainMap,
     buildings: &BuildingMapNoBevy,
+    bosses: &BossMapNoBevy,
     size: usize,
     rng: &mut ChaCha8Rng,
 ) {
+    let boss_positions = boss_positions(bosses, size);
     let mut windows: [Vec<(usize, usize)>; CommonKind::ALL.len()] = Default::default();
 
     for row in 0..size {
@@ -72,11 +69,30 @@ fn generate_common(
             window.push((row, col));
 
             if window.len() == ResourceWindow::COMMON {
-                place_common(map, terrain, buildings, size, window, rng);
+                place_common(map, terrain, buildings, &boss_positions, size, window, rng);
                 window.clear();
             }
         }
     }
+}
+
+fn boss_positions(bosses: &BossMapNoBevy, size: usize) -> Vec<IVec2> {
+    bosses
+        .bosses
+        .iter()
+        .enumerate()
+        .filter_map(|(index, boss)| {
+            boss.as_ref()
+                .map(|_| IVec2::new((index / size) as i32, (index % size) as i32))
+        })
+        .collect()
+}
+
+fn near_boss(row: usize, col: usize, boss_positions: &[IVec2]) -> bool {
+    let pos = IVec2::new(row as i32, col as i32);
+    boss_positions
+        .iter()
+        .any(|&boss| hex::distance(pos, boss) <= ResourceWindow::BOSS_CLEARANCE)
 }
 
 fn common_kind_for_biome(biome: Option<BiomeType>) -> Option<CommonKind> {
@@ -89,9 +105,10 @@ fn common_kind_for_biome(biome: Option<BiomeType>) -> Option<CommonKind> {
 }
 
 fn place_common(
-    map: &mut [Option<ResourceType>],
+    map: &mut [Option<CommonResource>],
     terrain: &TerrainMap,
     buildings: &BuildingMapNoBevy,
+    boss_positions: &[IVec2],
     size: usize,
     window: &mut [(usize, usize)],
     rng: &mut ChaCha8Rng,
@@ -101,7 +118,7 @@ fn place_common(
     let Some((row, col)) = window
         .iter()
         .copied()
-        .find(|&(row, col)| !buildings.is_some(row, col))
+        .find(|&(row, col)| !buildings.is_some(row, col) && !near_boss(row, col, boss_positions))
     else {
         return;
     };
@@ -117,109 +134,128 @@ fn place_common(
     let (min, max) = kind.amount_range();
     let amount = rng.random_range(min..=max);
 
-    map[row * size + col] = Some(ResourceType::Common(CommonResource {
+    map[row * size + col] = Some(CommonResource {
         kind,
         amount,
         owner_id: Some(biome.id),
         owner_race: biome.owner_race.clone(),
-    }));
+    });
 }
 
-// Rare: scrolls
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::generation::boss_generation::generate_bosses::Boss as GeneratedBoss;
+    use crate::world::components::{Id, MapShape, PlayerRace};
+    use crate::world::game_resources::data::biome::Biome;
+    use crate::world::game_resources::data::boss::BossType;
+    use smol_str::SmolStr;
 
-fn generate_rare(
-    map: &mut [Option<ResourceType>],
-    terrain: &TerrainMap,
-    buildings: &BuildingMapNoBevy,
-    size: usize,
-    rng: &mut ChaCha8Rng,
-) {
-    // 1. Candidates: land without resources. Start with neutral territories
-    //    (outside of player biomes) so that scrolls encourage exploration.
-    let mut land_count = 0;
-    let mut candidates = Vec::new();
-
-    for row in 0..size {
-        for col in 0..size {
-            if terrain.get_biome(row, col).is_none() {
-                continue;
-            }
-            if buildings.is_some(row, col) {
-                continue;
-            }
-            land_count += 1;
-
-            if map[row * size + col].is_some() {
-                continue;
-            }
-            candidates.push((row, col));
+    fn generation_config(size: usize) -> GenerationConfig {
+        GenerationConfig {
+            seed: 42,
+            terrain_size: size,
+            players: Vec::new(),
+            water_threshold: 100,
+            global_octaves: 1,
+            global_frequency: 1.0,
+            global_persistence: 0.5,
+            global_lacunarity: 2.0,
+            global_detail_frequency: 1.0,
+            global_detail_weight: 0.1,
+            local_octaves: 1,
+            local_frequency: 1.0,
+            local_persistence: 0.5,
+            local_lacunarity: 2.0,
+            local_small_threshold: 100,
+            local_middle_threshold: 150,
+            local_seed_offset: 1.0,
+            noise_scale: 1.0,
+            noise_strength: 1.0,
+            terrain_shape: MapShape::Jagged,
         }
     }
 
-    // 2. Total amount: proportional to the dry matter, but not exceeding the upper limit.
-    let target = (land_count / RareSpawn::TILES_PER_RESOURCE).clamp(1, RareSpawn::MAX_TOTAL);
-
-    // 3. Deterministic shuffling (Fisher–Yates).
-
-    for i in (1..candidates.len()).rev() {
-        let j = rng.random_range(0..=i);
-        candidates.swap(i, j);
+    fn all_land(size: usize, race: &PlayerRace) -> TerrainMap {
+        TerrainMap {
+            map: vec![
+                Some(Biome {
+                    biome_type: BiomeType::SmallBiome,
+                    id: Id(0),
+                    owner_race: race.clone(),
+                });
+                size * size
+            ],
+            size,
+        }
     }
 
-    // 4. Take candidates one by one, skipping those that are too close to the ones already selected.
-    let mut placed: Vec<(usize, usize)> = Vec::new();
-
-    for (row, col) in candidates {
-        if placed.len() >= target {
-            break;
+    fn empty_buildings(size: usize) -> BuildingMapNoBevy {
+        BuildingMapNoBevy {
+            buildings: vec![None; size * size],
+            size,
         }
-        let too_close = placed.iter().any(|&(r, c)| {
-            hex::distance(
-                IVec2::new(row as i32, col as i32),
-                IVec2::new(r as i32, c as i32),
-            ) < RareSpawn::MIN_DISTANCE as u16
-        });
-        if too_close {
-            continue;
+    }
+
+    fn boss_map(size: usize, positions: &[(usize, usize)], race: &PlayerRace) -> BossMapNoBevy {
+        let mut bosses = vec![None; size * size];
+        for &(row, col) in positions {
+            bosses[row * size + col] = Some(GeneratedBoss {
+                id: Id(0),
+                player_race: race.clone(),
+                boss_type: BossType::Attacker,
+            });
         }
+        BossMapNoBevy { bosses, size }
+    }
 
-        let kind = pick_rare_kind(rng);
-        let power = rare_power(kind, row, col, size);
+    #[test]
+    fn resources_never_spawn_within_boss_clearance() {
+        let size = 24;
+        let race = PlayerRace::new(SmolStr::from("fire_mages"));
+        let terrain = all_land(size, &race);
+        let buildings = empty_buildings(size);
+        let boss_positions = [(12, 12), (5, 18)];
+        let bosses = boss_map(size, &boss_positions, &race);
+        let config = generation_config(size);
 
-        let Some(biome) = terrain.get_biome(row, col) else {
-            continue;
+        let resources = ResourceMap::new(&config, &terrain, &buildings, &bosses);
+
+        let mut resource_count = 0;
+        for (index, slot) in resources.map.iter().enumerate() {
+            let Some(_resource) = slot else {
+                continue;
+            };
+            resource_count += 1;
+            let row = index / size;
+            let col = index % size;
+            assert!(!buildings.is_some(row, col));
+
+            let pos = IVec2::new(row as i32, col as i32);
+            for &(boss_row, boss_col) in &boss_positions {
+                let distance = hex::distance(pos, IVec2::new(boss_row as i32, boss_col as i32));
+                assert!(
+                    distance > ResourceWindow::BOSS_CLEARANCE,
+                    "resource at ({row}, {col}) is {distance} tiles from boss ({boss_row}, {boss_col})"
+                );
+            }
+        }
+        assert!(resource_count > 0, "common resources must still spawn");
+    }
+
+    #[test]
+    fn no_bosses_place_resources_across_the_map() {
+        let size = 24;
+        let race = PlayerRace::new(SmolStr::from("fire_mages"));
+        let terrain = all_land(size, &race);
+        let buildings = empty_buildings(size);
+        let bosses = BossMapNoBevy {
+            bosses: vec![None; size * size],
+            size,
         };
-        let owner_race = biome.owner_race.clone();
+        let config = generation_config(size);
 
-        map[row * size + col] = Some(ResourceType::Rare(RareResource {
-            kind,
-            power,
-            owner_race,
-        }));
-        placed.push((row, col));
+        let resources = ResourceMap::new(&config, &terrain, &buildings, &bosses);
+        assert!(resources.map.iter().any(Option::is_some));
     }
-}
-
-fn pick_rare_kind(rng: &mut ChaCha8Rng) -> RareKind {
-    let total: u32 = RareKind::ALL.iter().map(|k| k.weight()).sum();
-    let mut roll = rng.random_range(0..total);
-
-    for kind in RareKind::ALL {
-        if roll < kind.weight() {
-            return kind;
-        }
-        roll -= kind.weight();
-    }
-    RareKind::ALL[0]
-}
-
-/// The center of the map is considered a contested zone: scrolls are twice as powerful there.
-fn rare_power(kind: RareKind, row: usize, col: usize, size: usize) -> u32 {
-    let center = size / 2;
-    let dist = hex::distance(
-        IVec2::new(row as i32, col as i32),
-        IVec2::new(center as i32, center as i32),
-    ) as usize;
-    let bonus = if dist < size / 4 { 2 } else { 1 };
-    kind.base_power() * bonus
 }

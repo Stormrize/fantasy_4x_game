@@ -1,32 +1,6 @@
 use crate::world::components::{Id, PlayerRace};
 use serde::Deserialize;
 
-#[derive(Deserialize, Debug, Clone, PartialEq)]
-pub enum ResourceType {
-    Common(CommonResource),
-    Rare(RareResource),
-}
-
-impl ResourceType {
-    pub fn goes_to_inventory(&self) -> bool {
-        matches!(self, ResourceType::Rare(_))
-    }
-
-    pub fn owner_race(&self) -> &PlayerRace {
-        match self {
-            ResourceType::Common(c) => &c.owner_race,
-            ResourceType::Rare(r) => &r.owner_race,
-        }
-    }
-
-    pub fn index(&self) -> usize {
-        match self {
-            ResourceType::Common(common) => common.kind as usize,
-            ResourceType::Rare(rare) => rare.kind as usize + 3,
-        }
-    }
-}
-
 // regular resources
 
 #[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]

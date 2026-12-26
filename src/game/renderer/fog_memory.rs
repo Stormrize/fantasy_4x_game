@@ -183,7 +183,7 @@ pub fn update_fog_memory(
                 tile.resource = world
                     .resources
                     .get(row, col)
-                    .map(|resource| LayerVisual::new(resource.owner_race(), resource.index()));
+                    .map(|resource| LayerVisual::new(&resource.owner_race, resource.kind.index()));
 
                 tile.building = world
                     .buildings
