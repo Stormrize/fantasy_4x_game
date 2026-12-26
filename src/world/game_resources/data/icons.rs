@@ -2,7 +2,8 @@ use bevy::asset::{Handle, UntypedHandle};
 use bevy::image::Image;
 use bevy::platform::collections::HashMap;
 
-use crate::world::game_resources::data::building::BuildingType;
+use crate::world::game_resources::data::boss::BossType;
+use crate::world::game_resources::data::building::{BuildingBranch, BuildingType};
 use crate::world::game_resources::data::ui_race_data::UiRaceData;
 use crate::world::game_resources::data::unit::UnitType;
 
@@ -15,6 +16,8 @@ pub struct Icons {
     pub gather: Handle<Image>,
     pub units: HashMap<UnitType, Handle<Image>>,
     pub buildings: HashMap<BuildingType, Handle<Image>>,
+    pub bosses: HashMap<BossType, Handle<Image>>,
+    pub branches: HashMap<BuildingBranch, Handle<Image>>,
 }
 
 impl Icons {
@@ -24,6 +27,15 @@ impl Icons {
 
     pub fn unit_image(&self, unit_type: UnitType) -> Option<Handle<Image>> {
         self.units.get(&unit_type).cloned()
+    }
+
+    pub fn boss_image(&self, boss_type: BossType) -> Option<Handle<Image>> {
+        self.bosses.get(&boss_type).cloned()
+    }
+
+    /// Icon for a building-tree branch such as `Economy` or `War`.
+    pub fn branch_image(&self, branch: BuildingBranch) -> Option<Handle<Image>> {
+        self.branches.get(&branch).cloned()
     }
 
     /// Icon for `building_type`. `Capital` and `CapturedCity` are race-specific,
@@ -44,6 +56,8 @@ impl Icons {
         self.units
             .values()
             .chain(self.buildings.values())
+            .chain(self.bosses.values())
+            .chain(self.branches.values())
             .chain(std::iter::once(&self.gather))
             .map(|handle| handle.clone().untyped())
     }

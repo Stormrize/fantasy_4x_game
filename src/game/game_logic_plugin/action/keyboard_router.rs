@@ -125,6 +125,15 @@ pub fn route_keyboard_actions(
                 println!("send info building");
             }
         }
+        Some(TileLayer::Boss) => {
+            if alt_pressed {
+                actions.write(Action::Info {
+                    entity_pos: already_selected_tile.pos.unwrap(),
+                    layer: TileLayer::Boss,
+                });
+                println!("send info boss");
+            }
+        }
         Some(TileLayer::Resource) => {
             if alt_pressed {
                 actions.write(Action::Info {

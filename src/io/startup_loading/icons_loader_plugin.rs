@@ -5,6 +5,7 @@ use bevy::prelude::{
 };
 
 use crate::io::loading_utils::all_handles_loaded;
+use crate::world::game_resources::data::boss::BossType;
 use crate::world::game_resources::data::building::{BuildingBranch, BuildingType};
 use crate::world::game_resources::data::icons::{GATHER_ICON_PATH, Icons};
 use crate::world::game_resources::data::unit::UnitType;
@@ -31,6 +32,12 @@ fn load_shared_icons(asset_server: &AssetServer) -> Icons {
                 .buildings
                 .insert(building_type, asset_server.load(path));
         }
+    }
+
+    for boss_type in BossType::ALL {
+        icons
+            .bosses
+            .insert(boss_type, asset_server.load(boss_type.icon_path()));
     }
 
     for branch in BuildingBranch::TREE_BRANCHES {
@@ -100,6 +107,9 @@ mod tests {
             if let Some(path) = building_type.icon_path() {
                 assert_asset(path);
             }
+        }
+        for boss_type in BossType::ALL {
+            assert_asset(boss_type.icon_path());
         }
         for branch in BuildingBranch::TREE_BRANCHES {
             if let Some(path) = branch.icon_path() {

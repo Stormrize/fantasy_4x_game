@@ -1,4 +1,4 @@
-use bevy::prelude::{Asset, Bundle, Component, TypePath};
+use bevy::prelude::{Bundle, Component};
 use serde::Deserialize;
 
 use crate::world::components::{Cost, Food, Gold, Id, PlayerRace, Science};
@@ -174,6 +174,13 @@ impl BuildingType {
     ];
 }
 
+pub const ECONOMY_BUILDINGS: [BuildingType; 4] = [
+    BuildingType::House,
+    BuildingType::MediumBuilding,
+    BuildingType::LargeBuilding,
+    BuildingType::ResearchCenter,
+];
+
 pub const EYE_AND_WILL_BUILDINGS: [BuildingType; 5] = [
     BuildingType::Watchtower,
     BuildingType::Beacon,
@@ -204,6 +211,44 @@ pub const SUPPORT_BUILDINGS: [BuildingType; 5] = [
     BuildingType::Infirmary,
     BuildingType::ManaShield,
 ];
+
+impl BuildingBranch {
+    /// Branches shown in the helper building-tree panel, in display order.
+    pub const TREE_BRANCHES: [BuildingBranch; 5] = [
+        BuildingBranch::Economy,
+        BuildingBranch::EyeAndWill,
+        BuildingBranch::Paths,
+        BuildingBranch::War,
+        BuildingBranch::Support,
+    ];
+
+    /// Buildings of this branch in display order. `Core` has no tree panel.
+    pub fn buildings(self) -> &'static [BuildingType] {
+        use BuildingBranch::*;
+        match self {
+            Core => &[],
+            Economy => &ECONOMY_BUILDINGS,
+            EyeAndWill => &EYE_AND_WILL_BUILDINGS,
+            Paths => &PATH_BUILDINGS,
+            War => &WAR_BUILDINGS,
+            Support => &SUPPORT_BUILDINGS,
+        }
+    }
+
+    /// Shared icon path for the tree panel, relative to `assets/`.
+    /// `Core` (cities) has no branch icon.
+    pub fn icon_path(self) -> Option<&'static str> {
+        use BuildingBranch::*;
+        Some(match self {
+            Core => return None,
+            Economy => "core/shared/icons/branches/economy.png",
+            EyeAndWill => "core/shared/icons/branches/eye_and_will.png",
+            Paths => "core/shared/icons/branches/paths.png",
+            War => "core/shared/icons/branches/war.png",
+            Support => "core/shared/icons/branches/support.png",
+        })
+    }
+}
 
 impl BuildingType {
     /// Model path for buildings shared by every race, relative to `assets/`.
@@ -318,6 +363,62 @@ impl BuildingType {
     pub fn is_mine(&self) -> bool {
         matches!(self, BuildingType::Mine)
     }
+
+    /// Science needed to unlock this building. Cities and economy buildings
+    /// cost `0` and are available from the start; tree buildings cost science.
+    pub fn unlock_science(&self) -> Science {
+        use BuildingType::*;
+        match self {
+            // Cities and economy buildings are always available.
+            Capital | CapturedCity | BarbarianCity | House | MediumBuilding | LargeBuilding
+            | ResearchCenter => 0,
+            // Eye and Will
+            Watchtower => 8,
+            Beacon => 14,
+            DarkIdol => 24,
+            ProtectionTotem => 14,
+            Ward => 24,
+            // Paths
+            Road => 6,
+            Bridge => 12,
+            TeleportGate => 26,
+            Fortification => 12,
+            Wall => 22,
+            // War
+            FieldCamp => 10,
+            Mine => 16,
+            RallyPoint => 16,
+            Forge => 26,
+            // Support
+            ManaSource => 10,
+            ManaAccumulator => 16,
+            SoulCollector => 26,
+            Infirmary => 16,
+            ManaShield => 26,
+        }
+    }
+
+    /// Parent of this building in the building tree. Roots and buildings
+    /// outside the tree have no parent.
+    pub fn tree_parent(&self) -> Option<BuildingType> {
+        use BuildingType::*;
+        Some(match self {
+            Watchtower | Road | FieldCamp | ManaSource => return None,
+            Beacon | ProtectionTotem => Watchtower,
+            DarkIdol => Beacon,
+            Ward => ProtectionTotem,
+            Bridge | Fortification => Road,
+            TeleportGate => Bridge,
+            Wall => Fortification,
+            Mine | RallyPoint => FieldCamp,
+            Forge => RallyPoint,
+            ManaAccumulator | Infirmary => ManaSource,
+            SoulCollector => ManaAccumulator,
+            ManaShield => Infirmary,
+            Capital | CapturedCity | BarbarianCity | House | MediumBuilding | LargeBuilding
+            | ResearchCenter => return None,
+        })
+    }
 }
 
 #[derive(Component, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -411,11 +512,6 @@ impl Levels {
         if upgradable { &self.0 } else { &self.0[..1] }
     }
 }
-
-/// Data of all buildings for one race. Read from the RON asset
-/// (`building_data.ron`) at startup.
-#[derive(Asset, TypePath, Deserialize, Debug, Clone)]
-pub struct BuildingsData(pub Vec<BuildingData>);
 
 #[derive(Bundle, Deserialize, Debug, Clone)]
 pub struct BuildingData {
@@ -1438,6 +1534,29 @@ mod tests {
     }
 
     #[test]
+    fn tree_branches_cover_all_non_city_buildings() {
+        let mut from_branches = Vec::new();
+        for branch in BuildingBranch::TREE_BRANCHES {
+            assert!(branch.icon_path().is_some(), "icon path for {branch:?}");
+            for building in branch.buildings() {
+                assert_eq!(building.branch(), branch, "{building:?}");
+                from_branches.push(*building);
+            }
+        }
+        from_branches.sort_by_key(|building| *building as usize);
+
+        let mut expected: Vec<_> = BuildingType::ALL
+            .into_iter()
+            .filter(|building| building.branch() != BuildingBranch::Core)
+            .collect();
+        expected.sort_by_key(|building| *building as usize);
+
+        assert_eq!(from_branches, expected);
+        assert!(BuildingBranch::Core.icon_path().is_none());
+        assert!(BuildingBranch::Core.buildings().is_empty());
+    }
+
+    #[test]
     fn spawned_building_levels_match_types() {
         assert_eq!(
             RALLY_POINT.levels.available_levels(true).len(),
@@ -1447,5 +1566,36 @@ mod tests {
             ROAD.levels.stats(BuildingLevel::Standard).effect(),
             BuildingEffect::Road { movement_bonus: 1 }
         );
+    }
+
+    #[test]
+    fn tree_buildings_cost_science_and_non_tree_buildings_are_free() {
+        let roots = [
+            BuildingType::Watchtower,
+            BuildingType::Road,
+            BuildingType::FieldCamp,
+            BuildingType::ManaSource,
+        ];
+        for building in BuildingType::ALL {
+            let is_tree = building.branch() != BuildingBranch::Core
+                && building.branch() != BuildingBranch::Economy;
+            assert_eq!(
+                building.unlock_science() > 0,
+                is_tree,
+                "unlock science for {building:?}"
+            );
+            if !is_tree {
+                assert!(building.tree_parent().is_none(), "non-tree {building:?}");
+            } else if roots.contains(&building) {
+                assert!(building.tree_parent().is_none(), "root {building:?}");
+            } else {
+                let parent = building.tree_parent();
+                assert!(parent.is_some(), "child {building:?} needs a parent");
+                assert!(
+                    parent.is_some_and(|parent| parent.branch() == building.branch()),
+                    "parent of {building:?} must stay in the same branch"
+                );
+            }
+        }
     }
 }

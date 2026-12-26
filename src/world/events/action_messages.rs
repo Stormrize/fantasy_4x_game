@@ -1,7 +1,7 @@
 use crate::world::components::{JustSelectedTile, TileLayer};
 use crate::world::game_configs::Player;
 use crate::world::game_resources::data::building::BuildingType;
-use crate::world::game_resources::data::unit::UnitType;
+use crate::world::game_resources::data::unit::{UnitLevel, UnitType};
 use bevy::prelude::{IVec2, Message};
 
 // tile clicked
@@ -63,6 +63,10 @@ pub enum Action {
         city_pos: IVec2,
         unit_type: UnitType,
     },
+    /// Unlocks a building or a unit level with science.
+    Unlock {
+        target: UnlockTarget,
+    },
     RevealMap {
         center: IVec2,
         reveal_source: RevealSource,
@@ -72,6 +76,15 @@ pub enum Action {
         player: Player,
     },
     UpdateWorld,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnlockTarget {
+    Building(BuildingType),
+    Unit {
+        unit_type: UnitType,
+        level: UnitLevel,
+    },
 }
 
 #[derive(Debug, Clone, Copy)]

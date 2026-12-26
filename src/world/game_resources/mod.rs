@@ -1,3 +1,4 @@
+use crate::world::game_resources::boss_map::BossMap;
 use crate::world::game_resources::building_map::BuildingMap;
 use crate::world::game_resources::fog_map::FogMap;
 use crate::world::game_resources::resource_map::ResourceMap;
@@ -19,6 +20,7 @@ pub struct WorldMaps<'w> {
     pub terrain: Res<'w, TerrainMap>,
     pub resources: Res<'w, ResourceMap>,
     pub buildings: Res<'w, BuildingMap>,
+    pub bosses: Res<'w, BossMap>,
     pub units: Res<'w, UnitsMap>,
     pub fog: Res<'w, FogMap>,
 }

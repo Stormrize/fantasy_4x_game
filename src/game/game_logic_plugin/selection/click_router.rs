@@ -37,6 +37,9 @@ pub fn route_selection(
                 .buildings
                 .is_some(clicked_pos.x as usize, clicked_pos.y as usize),
             world_maps
+                .bosses
+                .is_some(clicked_pos.x as usize, clicked_pos.y as usize),
+            world_maps
                 .resources
                 .is_some(clicked_pos.x as usize, clicked_pos.y as usize),
             !world_maps
@@ -61,6 +64,15 @@ pub fn route_selection(
             Some(selected_pos) => {
                 // Units do not move on the world map during the combat phase;
                 // orders are queued through the combat bar instead.
+
+                let Some(layer) = already_selected_tile.layer else {
+                    continue;
+                };
+
+                if !matches!(layer, TileLayer::Unit) {
+                    continue;
+                }
+
                 actions.write(Action::Move {
                     unit_pos: selected_pos,
                     target_pos: clicked_pos,

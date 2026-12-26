@@ -55,23 +55,26 @@ pub enum TileLayer {
     Terrain = 0,
     Resource = 1,
     Building = 2,
-    Unit = 3,
-    Fog = 4,
+    Boss = 3,
+    Unit = 4,
+    Fog = 5,
 }
 
 #[derive(Default, Debug, Clone)]
 pub struct TileContent {
     pub unit: bool,
     pub building: bool,
+    pub boss: bool,
     pub resource: bool,
     pub fog: bool,
 }
 
 impl TileContent {
-    pub fn from_world(unit: bool, building: bool, resource: bool, fog: bool) -> Self {
+    pub fn from_world(unit: bool, building: bool, boss: bool, resource: bool, fog: bool) -> Self {
         Self {
             unit,
             building,
+            boss,
             resource,
             fog,
         }
@@ -82,6 +85,8 @@ impl TileContent {
             TileLayer::Fog
         } else if self.unit {
             TileLayer::Unit
+        } else if self.boss {
+            TileLayer::Boss
         } else if self.building {
             TileLayer::Building
         } else if self.resource {
@@ -113,12 +118,12 @@ pub struct Cost {
 #[derive(Deserialize, Serialize, Debug, Default, Clone, Copy)]
 #[repr(u8)]
 pub enum MapSize {
-    Tiny = 11,
-    Small = 16,
+    Tiny = 16,
+    Small = 20,
     #[default]
     Medium = 24,
-    Big = 36,
-    Large = 50,
+    Big = 28,
+    Large = 32,
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, Default)]
@@ -137,4 +142,27 @@ pub enum AiDifficulty {
     Normal,
     Hard,
     Crazy,
+}
+
+#[cfg(test)]
+mod tile_content_tests {
+    use super::*;
+
+    #[test]
+    fn top_layer_prefers_higher_layers() {
+        let full = TileContent::from_world(true, true, true, true, true);
+        assert_eq!(full.get_top_layer(), TileLayer::Fog);
+
+        let no_fog = TileContent::from_world(true, true, true, true, false);
+        assert_eq!(no_fog.get_top_layer(), TileLayer::Unit);
+    }
+
+    #[test]
+    fn boss_sits_above_building_and_below_unit() {
+        let boss_with_building = TileContent::from_world(false, true, true, true, false);
+        assert_eq!(boss_with_building.get_top_layer(), TileLayer::Boss);
+
+        let empty = TileContent::default();
+        assert_eq!(empty.get_top_layer(), TileLayer::Terrain);
+    }
 }

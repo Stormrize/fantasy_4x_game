@@ -30,8 +30,8 @@ impl BossPlacement {
     /// (see `design/building_tree.md`: boss count depends on map size).
     pub fn desired_per_race(terrain_size: usize) -> usize {
         match terrain_size {
-            0..=16 => 1,
-            17..=36 => 2,
+            0..=20 => 1,
+            21..=24 => 2,
             _ => 3,
         }
     }

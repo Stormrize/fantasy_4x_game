@@ -24,7 +24,7 @@ use bevy::math::IVec2;
 pub struct ResourceWindow;
 
 impl ResourceWindow {
-    pub const COMMON: usize = 3;
+    pub const COMMON: usize = 5;
     /// Resources never spawn within this hex radius (inclusive) of a boss.
     pub const BOSS_CLEARANCE: u16 = 2;
 }

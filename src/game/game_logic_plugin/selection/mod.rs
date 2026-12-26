@@ -8,6 +8,7 @@ use bevy::app::{App, Plugin, Update};
 use bevy::prelude::{IntoScheduleConfigs, in_state, resource_changed};
 
 mod click_router;
+mod highlight_rules;
 mod manage_selected_entity;
 pub mod tile_clicked;
 

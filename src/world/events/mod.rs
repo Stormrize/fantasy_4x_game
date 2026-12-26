@@ -6,7 +6,8 @@ use crate::world::events::render_action_messages::{
     RenderAttackEntity, RenderBuildEntity, RenderGatherEntity, RenderMoveEntity,
 };
 use crate::world::events::render_selection_messages::{
-    RenderBuilding, RenderFog, RenderResource, RenderTerrain, RenderUnit,
+    RenderBoss, RenderBuilding, RenderFog, RenderResource, RenderSelectionClear, RenderTerrain,
+    RenderUnit,
 };
 use bevy::app::App;
 
@@ -30,8 +31,10 @@ impl AppMessageExt for App {
             .add_message::<RenderTerrain>()
             .add_message::<RenderResource>()
             .add_message::<RenderBuilding>()
+            .add_message::<RenderBoss>()
             .add_message::<RenderUnit>()
             .add_message::<RenderFog>()
+            .add_message::<RenderSelectionClear>()
             // action messages
             .add_message::<Action>()
             // general

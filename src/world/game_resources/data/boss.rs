@@ -38,7 +38,6 @@ impl BossType {
     }
 
     /// Preview icon path for this boss, relative to `assets/`.
-    #[allow(dead_code)]
     pub fn icon_path(&self) -> &'static str {
         use BossType::*;
         match self {

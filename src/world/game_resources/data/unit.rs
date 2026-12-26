@@ -2,10 +2,10 @@ use bevy::prelude::{Asset, Bundle, Component, TypePath};
 use serde::Deserialize;
 use smol_str::SmolStr;
 
-use crate::world::components::{Cost, Gold, Id, Mana, PlayerRace};
+use crate::world::components::{Cost, Gold, Id, Mana, PlayerRace, Science};
 use crate::world::game_resources::data::buffs_and_debuffs::{Buffs, Debuffs};
 
-#[derive(Component, Debug, Clone, Copy, Default)]
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum UnitLevel {
     #[default]
     Beginner = 0,
@@ -14,6 +14,8 @@ pub enum UnitLevel {
 }
 
 impl UnitLevel {
+    pub const ALL: [UnitLevel; 3] = [UnitLevel::Beginner, UnitLevel::Master, UnitLevel::Holy];
+
     pub fn next(&self) -> Option<UnitLevel> {
         match self {
             Self::Beginner => Some(Self::Master),
@@ -57,6 +59,23 @@ impl UnitType {
             Support => "core/shared/icons/support.png",
             Skill => "core/shared/icons/skill.png",
             Helper => "core/shared/icons/helper.png",
+        }
+    }
+
+    /// Science needed to unlock this unit level. Helpers are free and always
+    /// available; combat archetypes scale with the level.
+    pub fn unlock_science(&self, level: UnitLevel) -> Science {
+        use UnitType::*;
+        let base: Science = match self {
+            DamageDealer => 10,
+            Support => 12,
+            Skill => 14,
+            Helper => 0,
+        };
+        if base == 0 {
+            0
+        } else {
+            base.saturating_mul(level as u16 + 1)
         }
     }
 }
@@ -113,6 +132,22 @@ pub struct CurrentHp(pub u16);
 /// (`units_data.ron`) при стартовой загрузке.
 #[derive(Asset, TypePath, Deserialize, Debug, Clone)]
 pub struct UnitsData(pub [CombatUnitData; 3]);
+
+impl UnitsData {
+    /// How many levels (and ability nodes) `unit_type` has for this race.
+    /// Returns `0` for the builder, which is stored outside `UnitsData`.
+    pub fn level_count(&self, unit_type: UnitType) -> usize {
+        self.0
+            .get(unit_type.index())
+            .map(|data| {
+                data.unique_level_abilities
+                    .0
+                    .len()
+                    .clamp(1, UnitLevel::ALL.len())
+            })
+            .unwrap_or(0)
+    }
+}
 
 #[derive(Bundle, Deserialize, Debug, Clone)]
 pub struct CombatUnitData {
