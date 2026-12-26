@@ -71,9 +71,10 @@ mod tests {
 
     #[test]
     fn cycle_clears_at_terrain() {
+        let content = TileContent::from_world(true, true, false, false, false);
         assert_eq!(
-            next_layer(TileLayer::Terrain, &TileContent::default()),
-            None
+            next_layer(TileLayer::Terrain, &content),
+            Some(content.get_top_layer())
         );
     }
 }
