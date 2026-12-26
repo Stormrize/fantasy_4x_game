@@ -4,6 +4,7 @@ use crate::game::renderer::fog_memory::{ChunkSnapshot, FogMemory, update_fog_mem
 use crate::game::renderer::render_actions::{animate_smooth_move, render_move};
 use crate::game::renderer::{
     background::{StarBackgroundMaterial, spawn_star_background, sync_star_background},
+    boss_renderer::{SpawnedBossesMeshes, despawn_bosses_meshes, spawn_bosses_meshes},
     buildings_renderer::{
         SpawnedBuildingsMeshes, despawn_buildings_meshes, spawn_buildings_meshes,
     },
@@ -28,6 +29,7 @@ use bevy::prelude::{
 use bevy::sprite_render::Material2dPlugin;
 
 pub mod background;
+pub mod boss_renderer;
 pub mod buildings_renderer;
 pub mod camera_math;
 pub mod chunk_renderer;
@@ -44,6 +46,7 @@ pub struct Rendered {
     pub terrain: HashMap<IVec2, SpawnedTerrainMeshes>,
     pub resources: HashMap<IVec2, SpawnedResourceMeshes>,
     pub buildings: HashMap<IVec2, SpawnedBuildingsMeshes>,
+    pub bosses: HashMap<IVec2, SpawnedBossesMeshes>,
     pub units: HashMap<IVec2, SpawnedUnitsMeshes>,
     /// What each loaded chunk currently renders. Used to rebuild only changed
     /// layers instead of every loaded chunk.
@@ -152,6 +155,9 @@ fn despawn(
     for (_, buildings) in &mut rendered.buildings.drain() {
         despawn_buildings_meshes(&mut commands, buildings);
     }
+    for (_, bosses) in &mut rendered.bosses.drain() {
+        despawn_bosses_meshes(&mut commands, bosses);
+    }
     for (_, units_meshes) in &mut rendered.units.drain() {
         despawn_units_meshes(&mut commands, units_meshes);
     }
@@ -187,6 +193,7 @@ fn refresh_visible_chunks(
         let terrain_changed = new.terrain_differs(old);
         let resources_changed = new.resources_differ(old);
         let buildings_changed = new.buildings_differ(old);
+        let bosses_changed = new.bosses_differ(old);
 
         if terrain_changed {
             if let Some(old) = rendered.terrain.remove(&coord) {
@@ -211,6 +218,14 @@ fn refresh_visible_chunks(
             }
             let spawned = spawn_buildings_meshes(&mut commands, &config, coord, &memory);
             rendered.buildings.insert(coord, spawned);
+        }
+
+        if bosses_changed {
+            if let Some(old) = rendered.bosses.remove(&coord) {
+                despawn_bosses_meshes(&mut commands, old);
+            }
+            let spawned = spawn_bosses_meshes(&mut commands, &config, coord, &memory);
+            rendered.bosses.insert(coord, spawned);
         }
 
         rendered.snapshots.insert(coord, new);

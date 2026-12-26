@@ -4,6 +4,7 @@ use crate::world::components::PlayerRace;
 use crate::world::game_configs::RenderConfig;
 use crate::world::game_resources::WorldMaps;
 use crate::world::game_resources::data::biome::BiomeType;
+use crate::world::game_resources::data::boss::BossType;
 use crate::world::game_resources::data::building::BuildingType;
 use crate::world::game_resources::data::unit::UnitType;
 
@@ -41,6 +42,7 @@ pub struct TileMemory {
     pub resource: Option<LayerVisual>,
     pub building: Option<BuildingVisual>,
     pub unit: Option<LayerVisual>,
+    pub boss: Option<BossType>,
 }
 
 /// Local player's explored memory.
@@ -132,6 +134,13 @@ impl ChunkSnapshot {
             .zip(&other.tiles)
             .any(|(a, b)| a.building != b.building)
     }
+
+    pub fn bosses_differ(&self, other: &Self) -> bool {
+        self.tiles
+            .iter()
+            .zip(&other.tiles)
+            .any(|(a, b)| a.boss != b.boss)
+    }
 }
 
 /// Refreshes the local player's explored memory with everything currently
@@ -142,11 +151,13 @@ pub fn update_fog_memory(
     world: WorldMaps,
     buildings_query: Query<(&PlayerRace, &BuildingType)>,
     units_query: Query<(&PlayerRace, &UnitType)>,
+    bosses_query: Query<&BossType>,
 ) {
     let changed = world.fog.is_changed()
         || world.terrain.is_changed()
         || world.resources.is_changed()
         || world.buildings.is_changed()
+        || world.bosses.is_changed()
         || world.units.is_changed();
     if !changed {
         return;
@@ -199,9 +210,34 @@ pub fn update_fog_memory(
                     .get(row, col)
                     .and_then(|entity| units_query.get(entity).ok())
                     .map(|(race, unit_type)| LayerVisual::new(race, unit_type.index()));
+
+                tile.boss = world
+                    .bosses
+                    .get(row, col)
+                    .and_then(|entity| bosses_query.get(entity).ok())
+                    .copied();
             }
 
             memory.set(row, col, tile);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snapshot_detects_boss_changes() {
+        let boss = TileMemory {
+            boss: Some(BossType::Attacker),
+            ..Default::default()
+        };
+        let other = TileMemory::default();
+        let snapshot = ChunkSnapshot { tiles: vec![boss] };
+        let changed = ChunkSnapshot { tiles: vec![other] };
+
+        assert!(snapshot.bosses_differ(&changed));
+        assert!(!snapshot.bosses_differ(&snapshot));
     }
 }

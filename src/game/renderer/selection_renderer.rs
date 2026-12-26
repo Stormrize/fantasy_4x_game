@@ -15,7 +15,8 @@ use crate::app::AppState;
 use crate::game::renderer::fog_memory::FogMemory;
 use crate::utils_debug::regenerate_world::RegenerateWorldEvent;
 use crate::world::events::render_selection_messages::{
-    RenderBuilding, RenderFog, RenderResource, RenderSelectionClear, RenderTerrain, RenderUnit,
+    RenderBoss, RenderBuilding, RenderFog, RenderResource, RenderSelectionClear, RenderTerrain,
+    RenderUnit,
 };
 use crate::world::game_configs::RenderConfig;
 use crate::world::hex;
@@ -166,6 +167,7 @@ pub fn render_selection_highlights(
     mut terrain_msgs: MessageReader<RenderTerrain>,
     mut resource_msgs: MessageReader<RenderResource>,
     mut building_msgs: MessageReader<RenderBuilding>,
+    mut boss_msgs: MessageReader<RenderBoss>,
     mut unit_msgs: MessageReader<RenderUnit>,
     mut fog_msgs: MessageReader<RenderFog>,
     mut clear_msgs: MessageReader<RenderSelectionClear>,
@@ -184,6 +186,9 @@ pub fn render_selection_highlights(
         request = Some((SelectionKind::Single, vec![message.pos]));
     }
     for message in resource_msgs.read() {
+        request = Some((SelectionKind::Single, vec![message.pos]));
+    }
+    for message in boss_msgs.read() {
         request = Some((SelectionKind::Single, vec![message.pos]));
     }
     for message in fog_msgs.read() {

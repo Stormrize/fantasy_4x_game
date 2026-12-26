@@ -9,6 +9,7 @@ use crate::game::{
     camera_plugin::camera::MainCamera,
     renderer::{
         Rendered,
+        boss_renderer::{despawn_bosses_meshes, spawn_bosses_meshes},
         buildings_renderer::{despawn_buildings_meshes, spawn_buildings_meshes},
         camera_math::{
             camera_chunk_bounds, camera_ground_point, chunk_coord_from_world_xz, outside_bounds,
@@ -141,6 +142,9 @@ fn unload_distant_chunks(
         if let Some(buildings_meshes) = rendered.buildings.remove(&coord) {
             despawn_buildings_meshes(commands, buildings_meshes);
         }
+        if let Some(bosses_meshes) = rendered.bosses.remove(&coord) {
+            despawn_bosses_meshes(commands, bosses_meshes);
+        }
         if let Some(units_meshes) = rendered.units.remove(&coord) {
             despawn_units_meshes(commands, units_meshes);
         }
@@ -200,6 +204,8 @@ fn load_missing_chunks(
 
         let building_meshes = spawn_buildings_meshes(commands, config, coord, memory);
 
+        let boss_meshes = spawn_bosses_meshes(commands, config, coord, memory);
+
         // Unit visuals are owned by `sync_unit_visuals`; the chunk only keeps
         // the registry entry so unloading can despawn whatever lives there.
         let units_meshes = SpawnedUnitsMeshes::default();
@@ -209,6 +215,7 @@ fn load_missing_chunks(
         rendered.terrain.insert(coord, terrain_meshes);
         rendered.resources.insert(coord, resource_meshes);
         rendered.buildings.insert(coord, building_meshes);
+        rendered.bosses.insert(coord, boss_meshes);
         rendered.units.insert(coord, units_meshes);
         rendered.snapshots.insert(coord, snapshot);
     }
