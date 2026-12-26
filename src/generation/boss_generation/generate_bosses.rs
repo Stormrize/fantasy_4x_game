@@ -1,5 +1,5 @@
 use bevy::math::IVec2;
-use rand::{RngExt, SeedableRng, seq::SliceRandom};
+use rand::{SeedableRng, seq::SliceRandom};
 use rand_chacha::ChaCha8Rng;
 use serde::Deserialize;
 
@@ -19,7 +19,11 @@ impl BossPlacement {
     pub const BUILDING_CLEARANCE: [u16; 2] = [3, 2];
     /// Bosses never spawn on the outermost ring of the map.
     pub const BORDER_MARGIN: usize = 1;
-    /// Minimum hex distance between bosses of the same race.
+    /// A boss must have no `None` (void) tile within this hex radius.
+    pub const VOID_MARGIN: i32 = 1;
+    /// A boss must have no tile of another state within this hex radius.
+    pub const FOREIGN_BORDER_MARGIN: i32 = 1;
+    /// Minimum hex distance between any two bosses, across all races.
     pub const MIN_SPACING: u16 = 3;
 
     /// Desired number of bosses per race, scaled by map size
@@ -65,33 +69,53 @@ impl BossMapNoBevy {
         let building_positions = building_positions(buildings, size);
         let desired = BossPlacement::desired_per_race(size);
 
-        let mut per_player: Vec<(Id, PlayerRace, Vec<(usize, usize)>)> = config
+        let players: Vec<(Id, PlayerRace)> = config
             .players
             .iter()
-            .map(|(id, race)| {
-                let positions =
-                    select_for_player(*id, terrain, &building_positions, size, desired, &mut rng);
-                (*id, race.clone(), positions)
-            })
+            .filter(|(_, race)| race.0 != "Barbarian")
+            .map(|(id, race)| (*id, race.clone()))
             .collect();
 
-        // Every race gets the same number of bosses: if one race has room for
-        // fewer, every race is trimmed down to that minimum.
-        let allowed = per_player
-            .iter()
-            .map(|(_, _, positions)| positions.len())
-            .min()
-            .unwrap_or(0)
-            .min(desired);
+        let mut best: Option<(Vec<(Id, PlayerRace, Vec<(usize, usize)>)>, usize)> = None;
+        for &clearance in &BossPlacement::BUILDING_CLEARANCE {
+            let run = select_globally(
+                &players,
+                terrain,
+                &building_positions,
+                size,
+                desired,
+                clearance,
+                &mut rng,
+            );
+            // Every race gets the same number of bosses: if one race has room
+            // for fewer, every race is trimmed down to that minimum.
+            let allowed = run
+                .iter()
+                .map(|(_, _, positions)| positions.len())
+                .min()
+                .unwrap_or(0)
+                .min(desired);
+            if best
+                .as_ref()
+                .is_none_or(|(_, best_allowed)| allowed > *best_allowed)
+            {
+                best = Some((run, allowed));
+            }
+            if allowed >= desired {
+                break;
+            }
+        }
+        let (per_player, allowed) = best.unwrap_or_else(|| (Vec::new(), 0));
 
-        for (id, race, mut positions) in per_player.drain(..) {
+        for (id, race, mut positions) in per_player {
             positions.truncate(allowed);
-            for (row, col) in positions {
-                let boss_type = BossType::ALL[rng.random_range(0..BossType::ALL.len())];
+            let mut possible_bosses = BossType::ALL;
+            possible_bosses.shuffle(&mut rng);
+            for (idx, (row, col)) in positions.iter().enumerate() {
                 bosses[row * size + col] = Some(Boss {
                     id,
                     player_race: race.clone(),
-                    boss_type,
+                    boss_type: possible_bosses[idx],
                 });
             }
         }
@@ -122,27 +146,50 @@ fn building_positions(buildings: &BuildingMapNoBevy, size: usize) -> Vec<(i32, i
         .collect()
 }
 
-fn select_for_player(
-    id: Id,
+fn select_globally(
+    players: &[(Id, PlayerRace)],
     terrain: &TerrainMap,
     building_positions: &[(i32, i32)],
     size: usize,
     desired: usize,
+    clearance: u16,
     rng: &mut ChaCha8Rng,
-) -> Vec<(usize, usize)> {
-    let mut best = Vec::new();
-    for &clearance in &BossPlacement::BUILDING_CLEARANCE {
-        let candidates = candidates_for(id, terrain, building_positions, size, clearance);
-        let picked = pick_spaced(candidates, desired, rng);
-        // Keep the larger clearance unless the fallback actually fits more bosses.
-        if picked.len() > best.len() {
-            best = picked;
-        }
-        if best.len() >= desired {
-            break;
+) -> Vec<(Id, PlayerRace, Vec<(usize, usize)>)> {
+    let pools: Vec<Vec<(usize, usize)>> = players
+        .iter()
+        .map(|(id, _)| {
+            let mut candidates = candidates_for(*id, terrain, building_positions, size, clearance);
+            // Shuffle once so equal-score ties are deterministic but seeded.
+            candidates.shuffle(rng);
+            candidates
+        })
+        .collect();
+    let mut picks: Vec<Vec<(usize, usize)>> = vec![Vec::new(); players.len()];
+    let mut selected: Vec<IVec2> = building_positions
+        .iter()
+        .map(|&(row, col)| IVec2::new(row, col))
+        .collect();
+    let mut chosen_bosses: Vec<IVec2> = Vec::new();
+
+    // Round-robin so every race gets the same number of attempts and all
+    // chosen bosses (not just same-race ones) take part in farthest-point sampling.
+    for _ in 0..desired {
+        for (index, pool) in pools.iter().enumerate() {
+            let Some((row, col)) = pick_farthest(pool, &selected, &chosen_bosses) else {
+                continue;
+            };
+            let pos = IVec2::new(row as i32, col as i32);
+            picks[index].push((row, col));
+            selected.push(pos);
+            chosen_bosses.push(pos);
         }
     }
-    best
+
+    players
+        .iter()
+        .zip(picks)
+        .map(|((id, race), positions)| (*id, race.clone(), positions))
+        .collect()
 }
 
 fn candidates_for(
@@ -163,6 +210,9 @@ fn candidates_for(
             if biome.id != id {
                 continue;
             }
+            if !has_clear_surroundings(terrain, row, col, id, size) {
+                continue;
+            }
             let pos = IVec2::new(row as i32, col as i32);
             let far_from_buildings = building_positions
                 .iter()
@@ -176,28 +226,65 @@ fn candidates_for(
     candidates
 }
 
-fn pick_spaced(
-    mut candidates: Vec<(usize, usize)>,
-    limit: usize,
-    rng: &mut ChaCha8Rng,
-) -> Vec<(usize, usize)> {
-    candidates.shuffle(rng);
-    let mut chosen: Vec<(usize, usize)> = Vec::with_capacity(limit);
+/// Rejects tiles that touch the void or another state: both rules keep a
+/// one-cell buffer around the boss so it never sits on an exposed border.
+fn has_clear_surroundings(
+    terrain: &TerrainMap,
+    row: usize,
+    col: usize,
+    id: Id,
+    size: usize,
+) -> bool {
+    let void_radius = BossPlacement::VOID_MARGIN;
+    let foreign_radius = BossPlacement::FOREIGN_BORDER_MARGIN;
+    let radius = void_radius.max(foreign_radius);
+    let center = IVec2::new(row as i32, col as i32);
 
-    for (row, col) in candidates {
-        if chosen.len() >= limit {
-            break;
+    for (r, c) in hex::within_radius(center.x, center.y, radius) {
+        if r < 0 || c < 0 || r as usize >= size || c as usize >= size {
+            return false;
         }
-        let pos = IVec2::new(row as i32, col as i32);
-        let far_enough = chosen.iter().all(|&(r, c)| {
-            hex::distance(pos, IVec2::new(r as i32, c as i32)) >= BossPlacement::MIN_SPACING
-        });
-        if far_enough {
-            chosen.push((row, col));
+        let distance = hex::distance(center, IVec2::new(r, c));
+        let Some(biome) = terrain.get_biome(r as usize, c as usize) else {
+            if i32::from(distance) <= void_radius {
+                return false;
+            }
+            continue;
+        };
+        if i32::from(distance) <= foreign_radius && biome.id != id {
+            return false;
         }
     }
 
-    chosen
+    true
+}
+
+fn pick_farthest(
+    candidates: &[(usize, usize)],
+    selected: &[IVec2],
+    chosen_bosses: &[IVec2],
+) -> Option<(usize, usize)> {
+    let mut best: Option<((usize, usize), u16)> = None;
+
+    for &(row, col) in candidates {
+        let pos = IVec2::new(row as i32, col as i32);
+        if chosen_bosses
+            .iter()
+            .any(|&boss| hex::distance(pos, boss) < BossPlacement::MIN_SPACING)
+        {
+            continue;
+        }
+        let score = selected
+            .iter()
+            .map(|&point| hex::distance(pos, point))
+            .min()
+            .unwrap_or(u16::MAX);
+        if best.is_none_or(|(_, best_score)| score > best_score) {
+            best = Some(((row, col), score));
+        }
+    }
+
+    best.map(|(pos, _)| pos)
 }
 
 #[cfg(test)]
@@ -279,35 +366,61 @@ mod tests {
         counts
     }
 
+    fn assert_clean_surroundings(
+        terrain: &TerrainMap,
+        id: Id,
+        row: usize,
+        col: usize,
+        size: usize,
+    ) {
+        for (r, c) in hex::within_radius(row as i32, col as i32, 1) {
+            assert!(
+                r >= 0 && c >= 0 && (r as usize) < size && (c as usize) < size,
+                "({row}, {col}) has an out-of-map tile ({r}, {c}) in its neighbourhood"
+            );
+            let biome = terrain
+                .get_biome(r as usize, c as usize)
+                .unwrap_or_else(|| panic!("({row}, {col}) touches void at ({r}, {c})"));
+            assert_eq!(
+                biome.id, id,
+                "({row}, {col}) touches a foreign state at ({r}, {c})"
+            );
+        }
+    }
+
     #[test]
     fn bosses_are_equally_distributed_and_respect_clearance() {
         let size = 24;
         let players = vec![player(0, "fire_mages"), player(1, "water_mages")];
-        let mut terrain = filled_terrain(size, players[0].0, &players[0].1);
+        let p0_id = players[0].0;
+        let p1_id = players[1].0;
+        let p0_race = players[0].1.clone();
+        let p1_race = players[1].1.clone();
+        let mut terrain = filled_terrain(size, p0_id, &p0_race);
 
-        // Small 3x3 territory for player 1: the best building distance is 2,
-        // so the fallback clearance is required and only one boss fits.
-        for row in 1..=3 {
-            for col in 1..=3 {
-                terrain.map[row * size + col] = Some(Biome {
-                    biome_type: BiomeType::SmallBiome,
-                    id: players[1].0,
-                    owner_race: players[1].1.clone(),
-                });
-            }
+        // Radius-3 territory around player 1's capital: the best valid
+        // building distance is 2, so the fallback clearance is required.
+        let capital_1 = IVec2::new(5, 5);
+        for (row, col) in hex::within_radius(capital_1.x, capital_1.y, 3) {
+            terrain.map[row as usize * size + col as usize] = Some(Biome {
+                biome_type: BiomeType::SmallBiome,
+                id: p1_id,
+                owner_race: p1_race.clone(),
+            });
         }
 
         let mut buildings = empty_buildings(size);
-        buildings.buildings[10 * size + 10] = Some(GeneratedBuilding {
-            id: players[0].0,
-            player_race: players[0].1.clone(),
+        buildings.buildings[15 * size + 15] = Some(GeneratedBuilding {
+            id: p0_id,
+            player_race: p0_race,
             building_type: BuildingType::Capital,
         });
-        buildings.buildings[2 * size + 2] = Some(GeneratedBuilding {
-            id: players[1].0,
-            player_race: players[1].1.clone(),
-            building_type: BuildingType::Capital,
-        });
+        buildings.buildings[capital_1.x as usize * size + capital_1.y as usize] =
+            Some(GeneratedBuilding {
+                id: p1_id,
+                player_race: p1_race,
+                building_type: BuildingType::Capital,
+            });
 
         let config = generation_config(size, players);
         let map = BossMapNoBevy::new(&config, &terrain, &buildings);
@@ -315,11 +428,15 @@ mod tests {
         let counts = count_by_id(&map);
         assert_eq!(counts.len(), 2, "both races must get bosses: {counts:?}");
         for (id, count) in &counts {
-            assert_eq!(*count, 1, "race {id:?} must get the same count");
+            assert_eq!(
+                *count,
+                BossPlacement::desired_per_race(size),
+                "race {id:?} must get the same count"
+            );
         }
 
         let positions = boss_positions(&map);
-        assert_eq!(positions.len(), 2);
+        assert_eq!(positions.len(), 2 * BossPlacement::desired_per_race(size));
 
         for &(row, col) in &positions {
             assert!(
@@ -351,18 +468,34 @@ mod tests {
                 nearest_building >= 2,
                 "boss ({row}, {col}) is only {nearest_building} tiles from a building"
             );
+
+            let boss = map.bosses[row * size + col]
+                .as_ref()
+                .expect("position must hold a boss");
+            assert_clean_surroundings(&terrain, boss.id, row, col, size);
         }
 
-        let small_territory = positions
+        let small_territory: Vec<_> = positions
             .iter()
-            .find(|&&(row, col)| row <= 3 && col <= 3)
-            .expect("player 1 territory must host its boss");
-        let pos = IVec2::new(small_territory.0 as i32, small_territory.1 as i32);
+            .filter(|&&(row, col)| {
+                terrain
+                    .get_biome(row, col)
+                    .is_some_and(|biome| biome.id == p1_id)
+            })
+            .collect();
         assert_eq!(
-            hex::distance(pos, IVec2::new(2, 2)),
-            2,
-            "fallback clearance 2 must be used for the cramped territory"
+            small_territory.len(),
+            BossPlacement::desired_per_race(size),
+            "player 1 territory must host its bosses"
         );
+        for &&(row, col) in &small_territory {
+            let pos = IVec2::new(row as i32, col as i32);
+            assert_eq!(
+                hex::distance(pos, capital_1),
+                2,
+                "fallback clearance 2 must be used for the cramped territory"
+            );
+        }
 
         for boss in map.bosses.iter().flatten() {
             assert!(BossType::ALL.contains(&boss.boss_type));
@@ -370,16 +503,47 @@ mod tests {
     }
 
     #[test]
-    fn same_race_bosses_keep_minimum_spacing() {
+    fn bosses_keep_minimum_spacing_across_all_races() {
         let size = 24;
-        let players = vec![player(0, "fire_mages")];
-        let terrain = filled_terrain(size, players[0].0, &players[0].1);
-        let buildings = empty_buildings(size);
-        let config = generation_config(size, players);
+        let players = vec![player(0, "fire_mages"), player(1, "water_mages")];
+        let p0_id = players[0].0;
+        let p0_race = players[0].1.clone();
+        let p1_id = players[1].0;
+        let p1_race = players[1].1.clone();
+        let mut terrain = filled_terrain(size, p0_id, &p0_race);
 
+        // Two touching states: bosses must stay off the shared border and keep
+        // their spacing globally, not just within one race.
+        for row in 12..size {
+            for col in 0..size {
+                terrain.map[row * size + col] = Some(Biome {
+                    biome_type: BiomeType::SmallBiome,
+                    id: p1_id,
+                    owner_race: p1_race.clone(),
+                });
+            }
+        }
+
+        let mut buildings = empty_buildings(size);
+        buildings.buildings[5 * size + 12] = Some(GeneratedBuilding {
+            id: p0_id,
+            player_race: p0_race,
+            building_type: BuildingType::Capital,
+        });
+        buildings.buildings[18 * size + 12] = Some(GeneratedBuilding {
+            id: p1_id,
+            player_race: p1_race,
+            building_type: BuildingType::Capital,
+        });
+
+        let config = generation_config(size, players);
         let map = BossMapNoBevy::new(&config, &terrain, &buildings);
         let positions = boss_positions(&map);
-        assert_eq!(positions.len(), BossPlacement::desired_per_race(size));
+        assert_eq!(
+            positions.len(),
+            2 * BossPlacement::desired_per_race(size),
+            "both races must get the desired number of bosses"
+        );
 
         for (i, &(row, col)) in positions.iter().enumerate() {
             for &(other_row, other_col) in positions.iter().skip(i + 1) {
@@ -387,16 +551,152 @@ mod tests {
                     IVec2::new(row as i32, col as i32),
                     IVec2::new(other_row as i32, other_col as i32),
                 );
-                assert!(distance >= BossPlacement::MIN_SPACING);
+                assert!(
+                    distance >= BossPlacement::MIN_SPACING,
+                    "bosses ({row}, {col}) and ({other_row}, {other_col}) are only {distance} apart"
+                );
             }
+            let boss = map.bosses[row * size + col]
+                .as_ref()
+                .expect("position must hold a boss");
+            assert_clean_surroundings(&terrain, boss.id, row, col, size);
         }
+    }
+
+    #[test]
+    fn barbarians_get_no_bosses_but_their_land_is_still_respected() {
+        let size = 24;
+        let players = vec![
+            player(0, "fire_mages"),
+            player(1, "water_mages"),
+            player(100, "Barbarian"),
+        ];
+        let p0_id = players[0].0;
+        let p0_race = players[0].1.clone();
+        let p1_id = players[1].0;
+        let p1_race = players[1].1.clone();
+        let barbarian_id = players[2].0;
+        let barbarian_race = players[2].1.clone();
+        let mut terrain = filled_terrain(size, p0_id, &p0_race);
+
+        let barbarian_capital = IVec2::new(5, 5);
+        for (row, col) in hex::within_radius(barbarian_capital.x, barbarian_capital.y, 3) {
+            terrain.map[row as usize * size + col as usize] = Some(Biome {
+                biome_type: BiomeType::SmallBiome,
+                id: barbarian_id,
+                owner_race: barbarian_race.clone(),
+            });
+        }
+        let territory_1 = IVec2::new(18, 18);
+        for (row, col) in hex::within_radius(territory_1.x, territory_1.y, 3) {
+            terrain.map[row as usize * size + col as usize] = Some(Biome {
+                biome_type: BiomeType::SmallBiome,
+                id: p1_id,
+                owner_race: p1_race.clone(),
+            });
+        }
+
+        let mut buildings = empty_buildings(size);
+        buildings.buildings[14 * size + 14] = Some(GeneratedBuilding {
+            id: p0_id,
+            player_race: p0_race,
+            building_type: BuildingType::Capital,
+        });
+        buildings.buildings[territory_1.x as usize * size + territory_1.y as usize] =
+            Some(GeneratedBuilding {
+                id: p1_id,
+                player_race: p1_race,
+                building_type: BuildingType::Capital,
+            });
+        buildings.buildings[barbarian_capital.x as usize * size + barbarian_capital.y as usize] =
+            Some(GeneratedBuilding {
+                id: barbarian_id,
+                player_race: barbarian_race,
+                building_type: BuildingType::BarbarianCity,
+            });
+
+        let config = generation_config(size, players);
+        let map = BossMapNoBevy::new(&config, &terrain, &buildings);
+        let counts = count_by_id(&map);
+        assert!(
+            counts.iter().all(|(id, _)| *id != barbarian_id),
+            "barbarians must not receive bosses: {counts:?}"
+        );
+        assert_eq!(
+            counts.len(),
+            2,
+            "both real races must get bosses: {counts:?}"
+        );
+        for (id, count) in &counts {
+            assert_eq!(*count, BossPlacement::desired_per_race(size), "race {id:?}");
+        }
+
+        for &(row, col) in &boss_positions(&map) {
+            let boss = map.bosses[row * size + col]
+                .as_ref()
+                .expect("position must hold a boss");
+            assert_clean_surroundings(&terrain, boss.id, row, col, size);
+        }
+    }
+
+    #[test]
+    fn clear_surroundings_rejects_void_and_foreign_neighbours() {
+        let size = 12;
+        let players = vec![player(0, "fire_mages"), player(1, "water_mages")];
+        let p0_id = players[0].0;
+        let p0_race = players[0].1.clone();
+        let p1_id = players[1].0;
+        let p1_race = players[1].1.clone();
+        let mut terrain = filled_terrain(size, p0_id, &p0_race);
+
+        assert!(has_clear_surroundings(&terrain, 5, 5, p0_id, size));
+
+        terrain.map[5 * size + 6] = None;
+        assert!(
+            !has_clear_surroundings(&terrain, 5, 5, p0_id, size),
+            "a void neighbour must reject the tile"
+        );
+
+        terrain.map[5 * size + 6] = Some(Biome {
+            biome_type: BiomeType::SmallBiome,
+            id: p1_id,
+            owner_race: p1_race,
+        });
+        assert!(
+            !has_clear_surroundings(&terrain, 5, 5, p0_id, size),
+            "a foreign-state neighbour must reject the tile"
+        );
+
+        terrain.map[5 * size + 6] = Some(Biome {
+            biome_type: BiomeType::SmallBiome,
+            id: p0_id,
+            owner_race: p0_race,
+        });
+        terrain.map[5 * size + 7] = None;
+        assert!(
+            has_clear_surroundings(&terrain, 5, 5, p0_id, size),
+            "void two hex steps away does not affect the tile"
+        );
     }
 
     #[test]
     fn generation_is_deterministic_for_a_seed() {
         let size = 24;
         let players = vec![player(0, "fire_mages"), player(1, "water_mages")];
-        let terrain = filled_terrain(size, players[0].0, &players[0].1);
+        let p0_id = players[0].0;
+        let p0_race = players[0].1.clone();
+        let p1_id = players[1].0;
+        let p1_race = players[1].1.clone();
+        let mut terrain = filled_terrain(size, p0_id, &p0_race);
+        for row in 12..size {
+            for col in 0..size {
+                terrain.map[row * size + col] = Some(Biome {
+                    biome_type: BiomeType::SmallBiome,
+                    id: p1_id,
+                    owner_race: p1_race.clone(),
+                });
+            }
+        }
         let buildings = empty_buildings(size);
         let config = generation_config(size, players.clone());
         let same_config = generation_config(size, players);
@@ -404,6 +704,10 @@ mod tests {
         let first = BossMapNoBevy::new(&config, &terrain, &buildings);
         let second = BossMapNoBevy::new(&same_config, &terrain, &buildings);
 
+        assert!(
+            first.bosses.iter().any(Option::is_some),
+            "determinism test must generate at least one boss"
+        );
         assert_eq!(first.bosses, second.bosses);
     }
 
