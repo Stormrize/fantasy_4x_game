@@ -1,14 +1,19 @@
-use crate::app_state::AppState;
+use crate::app::AppState;
 use crate::game::game_logic_plugin::action::action_systems::action_router;
 use crate::game::renderer::fog_memory::{ChunkSnapshot, FogMemory, update_fog_memory};
 use crate::game::renderer::render_actions::{animate_smooth_move, render_move};
 use crate::game::renderer::{
+    background::{StarBackgroundMaterial, spawn_star_background, sync_star_background},
     buildings_renderer::{
         SpawnedBuildingsMeshes, despawn_buildings_meshes, spawn_buildings_meshes,
     },
     chunk_renderer::stream_chunks,
-    fog_renderer::{SpawnedFogMeshes, despawn_fog_meshes, spawn_fog_meshes},
+    fog_renderer::{FogMaterial, spawn_fog_cloud, update_fog_cloud_texture},
     resource_renderer::{SpawnedResourceMeshes, despawn_resource_meshes, spawn_resource_meshes},
+    selection_renderer::{
+        SelectionHighlightState, SelectionMaterial, build_selection_render_assets,
+        render_selection_highlights,
+    },
     terrain_renderer::{SpawnedTerrainMeshes, despawn_terrain_meshes, spawn_terrain_meshes},
     units_renderer::{SpawnedUnitsMeshes, despawn_units_meshes, sync_unit_visuals},
 };
@@ -17,11 +22,12 @@ use crate::world::game_configs::RenderConfig;
 use crate::world::game_resources::fog_map::FogMap;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::{
-    App, AssetServer, Assets, ClearColor, Color, Commands, DetectChanges, IVec2,
-    IntoScheduleConfigs, Mesh, MessageReader, OnEnter, Plugin, Res, ResMut, Resource,
-    StandardMaterial, Update, in_state,
+    App, Assets, ClearColor, Color, Commands, DetectChanges, IVec2, Image, IntoScheduleConfigs,
+    MaterialPlugin, Mesh, MessageReader, OnEnter, Plugin, Res, ResMut, Resource, Update, in_state,
 };
+use bevy::sprite_render::Material2dPlugin;
 
+pub mod background;
 pub mod buildings_renderer;
 pub mod camera_math;
 pub mod chunk_renderer;
@@ -29,6 +35,7 @@ pub mod fog_memory;
 mod fog_renderer;
 mod render_actions;
 pub mod resource_renderer;
+pub mod selection_renderer;
 pub mod terrain_renderer;
 mod units_renderer;
 
@@ -38,7 +45,6 @@ pub struct Rendered {
     pub resources: HashMap<IVec2, SpawnedResourceMeshes>,
     pub buildings: HashMap<IVec2, SpawnedBuildingsMeshes>,
     pub units: HashMap<IVec2, SpawnedUnitsMeshes>,
-    pub fog: HashMap<IVec2, SpawnedFogMeshes>,
     /// What each loaded chunk currently renders. Used to rebuild only changed
     /// layers instead of every loaded chunk.
     pub snapshots: HashMap<IVec2, ChunkSnapshot>,
@@ -48,13 +54,25 @@ pub struct MapRenderPlugin;
 
 impl Plugin for MapRenderPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<FogMemory>()
+        app.add_plugins(MaterialPlugin::<FogMaterial>::default())
+            .add_plugins(MaterialPlugin::<SelectionMaterial>::default())
+            .add_plugins(Material2dPlugin::<StarBackgroundMaterial>::default())
+            .init_resource::<FogMemory>()
             .add_message::<RegenerateWorldEvent>()
-            .add_systems(OnEnter(AppState::InGameRenderer), insert_assets)
+            .add_systems(
+                OnEnter(AppState::InGameRenderer),
+                (insert_assets, spawn_star_background),
+            )
             .add_systems(
                 Update,
                 update_fog_memory
                     .after(action_router)
+                    .run_if(in_state(AppState::InGameRenderer)),
+            )
+            .add_systems(
+                Update,
+                update_fog_cloud_texture
+                    .after(update_fog_memory)
                     .run_if(in_state(AppState::InGameRenderer)),
             )
             .add_systems(
@@ -66,6 +84,8 @@ impl Plugin for MapRenderPlugin {
                     render_move,
                     sync_unit_visuals,
                     animate_smooth_move,
+                    sync_star_background,
+                    render_selection_highlights,
                 )
                     .chain()
                     .after(update_fog_memory)
@@ -81,10 +101,33 @@ impl Plugin for MapRenderPlugin {
     }
 }
 
-fn insert_assets(mut commands: Commands) {
+fn insert_assets(
+    mut commands: Commands,
+    config: Res<RenderConfig>,
+    fog_map: Res<FogMap>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut fog_materials: ResMut<Assets<FogMaterial>>,
+    mut selection_materials: ResMut<Assets<SelectionMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+) {
     // rendered
     commands.insert_resource(Rendered::default());
     commands.insert_resource(FogMemory::default());
+    commands.insert_resource(build_selection_render_assets(
+        &config,
+        &mut selection_materials,
+        &mut meshes,
+    ));
+    commands.insert_resource(SelectionHighlightState::default());
+    let cloud = spawn_fog_cloud(
+        &mut commands,
+        &mut meshes,
+        &mut fog_materials,
+        &mut images,
+        &fog_map,
+        &config,
+    );
+    commands.insert_resource(cloud);
     // visual note переделается
     commands.insert_resource(ClearColor(Color::BLACK))
 }
@@ -112,9 +155,6 @@ fn despawn(
     for (_, units_meshes) in &mut rendered.units.drain() {
         despawn_units_meshes(&mut commands, units_meshes);
     }
-    for (_, fog_meshes) in &mut rendered.fog.drain() {
-        despawn_fog_meshes(&mut commands, &mut meshes, fog_meshes);
-    }
     rendered.snapshots.clear();
     memory.clear();
 }
@@ -130,12 +170,9 @@ fn refresh_visible_chunks(
     mut rendered: ResMut<Rendered>,
     config: Res<RenderConfig>,
     memory: Res<FogMemory>,
-    fog_map: Res<FogMap>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    asset_server: Res<AssetServer>,
 ) {
-    if !memory.is_changed() && !fog_map.is_changed() {
+    if !memory.is_changed() {
         return;
     }
 
@@ -145,28 +182,11 @@ fn refresh_visible_chunks(
         let Some(old) = rendered.snapshots.get(&coord) else {
             continue;
         };
-        let new = ChunkSnapshot::capture(&config, &memory, &fog_map, coord);
+        let new = ChunkSnapshot::capture(&config, &memory, coord);
 
-        let fog_changed = new.fog_differs(old);
         let terrain_changed = new.terrain_differs(old);
         let resources_changed = new.resources_differ(old);
         let buildings_changed = new.buildings_differ(old);
-
-        if fog_changed {
-            if let Some(old) = rendered.fog.remove(&coord) {
-                despawn_fog_meshes(&mut commands, &mut meshes, old);
-            }
-            let spawned = spawn_fog_meshes(
-                &mut commands,
-                &config,
-                &mut meshes,
-                &mut materials,
-                coord,
-                &asset_server,
-                &fog_map,
-            );
-            rendered.fog.insert(coord, spawned);
-        }
 
         if terrain_changed {
             if let Some(old) = rendered.terrain.remove(&coord) {

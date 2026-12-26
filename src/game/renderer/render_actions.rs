@@ -1,5 +1,5 @@
-use crate::game::events::render_action_messages::RenderMoveEntity;
 use crate::game::renderer::units_renderer::UnitVisual;
+use crate::world::events::render_action_messages::RenderMoveEntity;
 use crate::world::game_configs::RenderConfig;
 use crate::world::hex;
 use bevy::ecs::component::Component;

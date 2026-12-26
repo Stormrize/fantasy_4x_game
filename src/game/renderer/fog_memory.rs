@@ -6,7 +6,6 @@ use crate::world::game_resources::WorldMaps;
 use crate::world::game_resources::data::biome::BiomeType;
 use crate::world::game_resources::data::building::BuildingType;
 use crate::world::game_resources::data::unit::UnitType;
-use crate::world::game_resources::fog_map::FogMap;
 
 /// Render-ready description of one map layer: the owning race and the asset
 /// index inside `RaceAssets`.
@@ -93,29 +92,24 @@ impl FogMemory {
 #[derive(Debug, Clone, Default)]
 pub struct ChunkSnapshot {
     pub tiles: Vec<TileMemory>,
-    pub explored: Vec<bool>,
 }
 
 impl ChunkSnapshot {
-    pub fn capture(config: &RenderConfig, memory: &FogMemory, fog: &FogMap, coord: IVec2) -> Self {
+    pub fn capture(config: &RenderConfig, memory: &FogMemory, coord: IVec2) -> Self {
         let chunk_size = config.chunk_size;
         let min_x = coord.x * chunk_size as i32;
         let min_y = coord.y * chunk_size as i32;
 
         let mut tiles = Vec::with_capacity(chunk_size * chunk_size);
-        let mut explored = Vec::with_capacity(chunk_size * chunk_size);
 
         for row in min_x..min_x + chunk_size as i32 {
             for col in min_y..min_y + chunk_size as i32 {
                 let (row, col) = (row as usize, col as usize);
                 tiles.push(memory.get(row, col).cloned().unwrap_or_default());
-                explored.push(
-                    row < fog.size && col < fog.size && fog.is_general_visible_player(row, col),
-                );
             }
         }
 
-        Self { tiles, explored }
+        Self { tiles }
     }
 
     pub fn terrain_differs(&self, other: &Self) -> bool {
@@ -137,10 +131,6 @@ impl ChunkSnapshot {
             .iter()
             .zip(&other.tiles)
             .any(|(a, b)| a.building != b.building)
-    }
-
-    pub fn fog_differs(&self, other: &Self) -> bool {
-        self.explored != other.explored
     }
 }
 

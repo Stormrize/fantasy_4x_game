@@ -1,8 +1,7 @@
 use std::time::Instant;
 
 use bevy::prelude::{
-    AssetServer, Assets, Commands, IVec2, Mesh, Projection, Query, Res, ResMut, StandardMaterial,
-    Transform, Window, With,
+    Assets, Commands, IVec2, Mesh, Projection, Query, Res, ResMut, Transform, Window, With,
 };
 use bevy::window::PrimaryWindow;
 
@@ -15,23 +14,18 @@ use crate::game::{
             camera_chunk_bounds, camera_ground_point, chunk_coord_from_world_xz, outside_bounds,
         },
         fog_memory::{ChunkSnapshot, FogMemory},
-        fog_renderer::{despawn_fog_meshes, spawn_fog_meshes},
         resource_renderer::{despawn_resource_meshes, spawn_resource_meshes},
         terrain_renderer::{despawn_terrain_meshes, spawn_terrain_meshes},
         units_renderer::{SpawnedUnitsMeshes, despawn_units_meshes},
     },
 };
 use crate::world::game_configs::RenderConfig;
-use crate::world::game_resources::WorldMaps;
 
 pub fn stream_chunks(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    asset_server: Res<AssetServer>,
     mut rendered: ResMut<Rendered>,
     config: Res<RenderConfig>,
-    world_params: WorldMaps,
     memory: Res<FogMemory>,
     camera_q: Query<(&Transform, &Projection), With<MainCamera>>,
     window_q: Query<&Window, With<PrimaryWindow>>,
@@ -72,9 +66,6 @@ pub fn stream_chunks(
         &mut meshes,
         &mut rendered,
         missing_chunks,
-        &world_params,
-        &asset_server,
-        &mut materials,
         &memory,
     );
 }
@@ -150,9 +141,6 @@ fn unload_distant_chunks(
         if let Some(buildings_meshes) = rendered.buildings.remove(&coord) {
             despawn_buildings_meshes(commands, buildings_meshes);
         }
-        if let Some(fog_meshes) = rendered.fog.remove(&coord) {
-            despawn_fog_meshes(commands, meshes, fog_meshes);
-        }
         if let Some(units_meshes) = rendered.units.remove(&coord) {
             despawn_units_meshes(commands, units_meshes);
         }
@@ -187,16 +175,12 @@ fn get_sorted_missing_chunks(
     missing_chunks
 }
 
-#[allow(clippy::too_many_arguments)]
 fn load_missing_chunks(
     commands: &mut Commands,
     config: &RenderConfig,
     meshes: &mut ResMut<Assets<Mesh>>,
     rendered: &mut Rendered,
     missing_chunks: Vec<IVec2>,
-    world_params: &WorldMaps,
-    asset_server: &AssetServer,
-    materials: &mut Assets<StandardMaterial>,
     memory: &FogMemory,
 ) {
     let start_time = Instant::now();
@@ -216,26 +200,15 @@ fn load_missing_chunks(
 
         let building_meshes = spawn_buildings_meshes(commands, config, coord, memory);
 
-        let fog_meshes = spawn_fog_meshes(
-            commands,
-            config,
-            meshes,
-            materials,
-            coord,
-            asset_server,
-            &world_params.fog,
-        );
-
         // Unit visuals are owned by `sync_unit_visuals`; the chunk only keeps
         // the registry entry so unloading can despawn whatever lives there.
         let units_meshes = SpawnedUnitsMeshes::default();
 
-        let snapshot = ChunkSnapshot::capture(config, memory, &world_params.fog, coord);
+        let snapshot = ChunkSnapshot::capture(config, memory, coord);
 
         rendered.terrain.insert(coord, terrain_meshes);
         rendered.resources.insert(coord, resource_meshes);
         rendered.buildings.insert(coord, building_meshes);
-        rendered.fog.insert(coord, fog_meshes);
         rendered.units.insert(coord, units_meshes);
         rendered.snapshots.insert(coord, snapshot);
     }
