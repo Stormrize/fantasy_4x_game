@@ -16,14 +16,19 @@ use crate::{
 /// capped barbarian does not take are claimed by the real players instead.
 const BARBARIAN_REGION_DIVISOR: f32 = 1.5;
 
+/// A non-barbarian player may not end up with more than this fraction of tiles
+/// fewer than the largest player region; otherwise the seed is rejected and the
+/// map is regenerated.
+const MAX_REAL_PLAYER_AREA_DISADVANTAGE: f32 = 0.25;
+
 impl PlayerInfluenceMap {
     pub fn flood_fill_balance(
         config: &GenerationConfig,
         terrain: &TerrainMap,
         capital_pos: &CapitalsPos,
-    ) -> Self {
+    ) -> Option<Self> {
         if capital_pos.data.is_empty() {
-            return PlayerInfluenceMap { cells: Vec::new() };
+            return Some(PlayerInfluenceMap { cells: Vec::new() });
         }
 
         let terrain_size = config.terrain_size;
@@ -136,7 +141,30 @@ impl PlayerInfluenceMap {
             );
         }
 
-        Self { cells }
+        let max_tiles = cells
+            .iter()
+            .map(|cell| cell.tile_indices.len())
+            .max()
+            .unwrap_or(0);
+        let min_real_tiles = cells
+            .iter()
+            .filter(|cell| cell.id.0 < Id::BARBARIAN_RANGE.start as u16)
+            .map(|cell| cell.tile_indices.len())
+            .min();
+
+        if let Some(min_real_tiles) = min_real_tiles {
+            // Compare with integer math to avoid float rounding at the boundary.
+            let disadvantage_bps = (MAX_REAL_PLAYER_AREA_DISADVANTAGE * 10_000.0).round() as usize;
+            if min_real_tiles * 10_000 < max_tiles * (10_000 - disadvantage_bps) {
+                println!(
+                    "Unbalanced regions: min real player has {} tiles, max has {}",
+                    min_real_tiles, max_tiles
+                );
+                return None;
+            }
+        }
+
+        Some(Self { cells })
     }
 }
 
@@ -225,7 +253,8 @@ mod tests {
             (players[1].clone(), (7, 7)),
             (players[2].clone(), (7, 11)),
         ]);
-        let map = PlayerInfluenceMap::flood_fill_balance(&config(size, players), &terrain, &seeds);
+        let map = PlayerInfluenceMap::flood_fill_balance(&config(size, players), &terrain, &seeds)
+            .expect("balanced map should be accepted");
         let sizes = region_sizes(&map);
 
         assert_eq!(sizes.iter().sum::<usize>(), size * size);
@@ -252,7 +281,8 @@ mod tests {
             (players[1].clone(), (7, 7)),
             (players[2].clone(), (7, 12)),
         ]);
-        let map = PlayerInfluenceMap::flood_fill_balance(&config(size, players), &terrain, &seeds);
+        let map = PlayerInfluenceMap::flood_fill_balance(&config(size, players), &terrain, &seeds)
+            .expect("capped barbarian map should be accepted");
         let sizes = region_sizes(&map);
         let cap = ((size as f32) / BARBARIAN_REGION_DIVISOR).round().max(1.0) as usize;
 
@@ -262,5 +292,33 @@ mod tests {
             sizes[0].abs_diff(sizes[2]) <= 4,
             "real players should split the leftover evenly: {sizes:?}"
         );
+    }
+
+    #[test]
+    fn rejects_map_when_a_real_player_gets_25_percent_fewer_tiles() {
+        let size = 15;
+        let players = vec![player(0, "fire_mages"), player(1, "water_mages")];
+        let p0 = players[0].clone();
+        let mut terrain = flat_terrain(size, p0.0, &p0.1);
+        // Carve out a small isolated island around (0, 14) so the second
+        // player can only claim a handful of tiles there.
+        for x in 0..5 {
+            for y in 11..15 {
+                terrain.map[x * size + y] = None;
+            }
+        }
+        terrain.map[size + 13] = Some(Biome {
+            biome_type: BiomeType::SmallBiome,
+            id: p0.0,
+            owner_race: p0.1.clone(),
+        });
+
+        let seeds = capitals(vec![
+            (players[0].clone(), (7, 7)),
+            (players[1].clone(), (1, 13)),
+        ]);
+        let map = PlayerInfluenceMap::flood_fill_balance(&config(size, players), &terrain, &seeds);
+
+        assert!(map.is_none(), "unbalanced regions must be rejected");
     }
 }

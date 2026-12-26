@@ -147,7 +147,7 @@ impl CameraConfig {
         }
     }
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct GenerationConfig {
     pub seed: u32,
     pub terrain_size: usize,

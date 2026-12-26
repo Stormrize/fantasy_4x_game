@@ -12,6 +12,7 @@ use crate::generation::races_generation::generate_cities::BuildingMapNoBevy;
 use crate::generation::terrain_generator::PerlinPlaceholder;
 use crate::generation::units_generator::generate_units::UnitsMapNoBevy;
 use crate::world::components::{MapShape, MapSize};
+use crate::world::events::app_messages::AppNavigation;
 use crate::world::{
     game_configs::{ConfigType, GameModeConfig, GenerationConfig},
     game_resources::{
@@ -34,8 +35,8 @@ use crate::world::{
 };
 use bevy::app::App;
 use bevy::prelude::{
-    AppExtStates, Commands, Entity, IntoScheduleConfigs, NextState, OnEnter, Plugin, Res, ResMut,
-    Resource, States, Update, in_state,
+    AppExtStates, Commands, Entity, IntoScheduleConfigs, MessageWriter, NextState, OnEnter, Plugin,
+    Res, ResMut, Resource, States, Update, in_state,
 };
 use bevy::tasks::futures_lite::future;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
@@ -44,7 +45,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Resource)]
 struct MapGenerationTask {
-    pub task: Task<GeneratedMapResources>,
+    pub task: Task<Option<(GeneratedMapResources, u32)>>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -62,12 +63,17 @@ struct GetMapTask {
     pub task: Task<Result<GeneratedMapResources, Error>>,
 }
 
-fn generate_map_resources(config: &GenerationConfig) -> GeneratedMapResources {
+const MAX_MAP_GENERATION_ATTEMPTS: u32 = 64;
+
+fn next_seed(seed: u32) -> u32 {
+    seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223)
+}
+
+fn try_generate_map_resources(config: &GenerationConfig) -> Option<GeneratedMapResources> {
     let perlin = PerlinPlaceholder::new(config);
     let mut terrain = TerrainMap::new_global_terrain_map(config, &perlin);
-    let capitals_pos: CapitalsPos =
-        CapitalsPos::calculate_player_positions_flood_fill(config, &terrain).unwrap();
-    let influence_map = PlayerInfluenceMap::flood_fill_balance(config, &terrain, &capitals_pos);
+    let capitals_pos = CapitalsPos::calculate_player_positions_flood_fill(config, &terrain)?;
+    let influence_map = PlayerInfluenceMap::flood_fill_balance(config, &terrain, &capitals_pos)?;
     terrain.final_terrain_map(config, &perlin, &influence_map);
     let fog = FogMap::new(config, &capitals_pos);
     let buildings = BuildingMapNoBevy::new(config, &capitals_pos, &terrain);
@@ -75,14 +81,38 @@ fn generate_map_resources(config: &GenerationConfig) -> GeneratedMapResources {
     let resources = ResourceMap::new(config, &terrain, &buildings, &bosses);
     let units = UnitsMapNoBevy::new(config, &capitals_pos);
 
-    GeneratedMapResources {
+    Some(GeneratedMapResources {
         terrain,
         resources,
         fog,
         buildings,
         bosses,
         units,
+    })
+}
+
+/// Retries with a derived seed until the map passes placement and balance checks.
+fn generate_map_resources(config: &GenerationConfig) -> Option<(GeneratedMapResources, u32)> {
+    let mut attempt_config = config.clone();
+    for attempt in 1..=MAX_MAP_GENERATION_ATTEMPTS {
+        if let Some(resources) = try_generate_map_resources(&attempt_config) {
+            if attempt > 1 {
+                println!(
+                    "Map generated on attempt {} with seed {}",
+                    attempt, attempt_config.seed
+                );
+            }
+            return Some((resources, attempt_config.seed));
+        }
+        println!(
+            "Map generation failed for seed {}, retrying",
+            attempt_config.seed
+        );
+        attempt_config.seed = next_seed(attempt_config.seed);
     }
+
+    eprintln!("Map generation failed after {MAX_MAP_GENERATION_ATTEMPTS} attempts");
+    None
 }
 
 fn start_map_generation(mut commands: Commands, config_type: Res<ConfigType>) {
@@ -130,22 +160,40 @@ fn start_map_generation(mut commands: Commands, config_type: Res<ConfigType>) {
     }
 }
 
-fn poll_map_generation(mut commands: Commands, task: &mut MapGenerationTask) -> bool {
-    if let Some(generated) = future::block_on(future::poll_once(&mut task.task)) {
-        commands.insert_resource(generated.terrain);
-        commands.insert_resource(generated.resources);
-        commands.insert_resource(generated.fog);
-        let units_map = spawn_units(generated.units, &mut commands);
-        commands.insert_resource(units_map);
-        let buildings_map = spawn_building(generated.buildings, &mut commands);
-        commands.insert_resource(buildings_map);
-        let bosses_map = spawn_bosses(generated.bosses, &mut commands);
-        commands.insert_resource(bosses_map);
+enum MapPollStatus {
+    Pending,
+    Ready,
+    Failed,
+}
+
+fn poll_map_generation(
+    mut commands: Commands,
+    task: &mut MapGenerationTask,
+    config_type: &mut ConfigType,
+) -> MapPollStatus {
+    let Some(result) = future::block_on(future::poll_once(&mut task.task)) else {
+        return MapPollStatus::Pending;
+    };
+    let Some((generated, seed)) = result else {
         commands.remove_resource::<MapGenerationTask>();
-        true
-    } else {
-        false
+        return MapPollStatus::Failed;
+    };
+    // Keep the config seed in sync with the retried seed so debug regeneration
+    // and background visuals use the seed that actually produced the map.
+    if let GameModeConfig::Local(local) = &mut config_type.game_mode {
+        local.seed = seed;
     }
+    commands.insert_resource(generated.terrain);
+    commands.insert_resource(generated.resources);
+    commands.insert_resource(generated.fog);
+    let units_map = spawn_units(generated.units, &mut commands);
+    commands.insert_resource(units_map);
+    let buildings_map = spawn_building(generated.buildings, &mut commands);
+    commands.insert_resource(buildings_map);
+    let bosses_map = spawn_bosses(generated.bosses, &mut commands);
+    commands.insert_resource(bosses_map);
+    commands.remove_resource::<MapGenerationTask>();
+    MapPollStatus::Ready
 }
 
 fn poll_get_map(mut commands: Commands, task: &mut GetMapTask) -> Result<bool, Error> {
@@ -266,18 +314,30 @@ fn map_ready(
     task: Option<ResMut<MapGenerationTask>>,
     get_task: Option<ResMut<GetMapTask>>,
     mut next_state: ResMut<NextState<MapGenerationLoadingState>>,
-    config_type: Res<ConfigType>,
+    mut config_type: ResMut<ConfigType>,
+    mut navigation: MessageWriter<AppNavigation>,
 ) {
     match config_type.game_mode {
         GameModeConfig::Local(_) => {
-            let mut task = task.unwrap();
-            if poll_map_generation(commands, &mut task) {
-                println!("map ready");
-                next_state.set(MapGenerationLoadingState::Ready);
+            let Some(mut task) = task else {
+                return;
+            };
+            match poll_map_generation(commands, &mut task, &mut config_type) {
+                MapPollStatus::Ready => {
+                    println!("map ready");
+                    next_state.set(MapGenerationLoadingState::Ready);
+                }
+                MapPollStatus::Failed => {
+                    eprintln!("Could not generate a balanced map, returning to main menu");
+                    navigation.write(AppNavigation::OpenMainMenu);
+                }
+                MapPollStatus::Pending => {}
             }
         }
         GameModeConfig::Multiplayer(_) => {
-            let mut get_task = get_task.unwrap();
+            let Some(mut get_task) = get_task else {
+                return;
+            };
             match poll_get_map(commands, &mut get_task) {
                 Ok(true) => {
                     println!("map ready");
