@@ -1,7 +1,10 @@
 target/
+__pycache__/
+*.pyc
 assets/**
 !assets/**/
 !assets/**/*.ron
+!assets/**/*.wgsl
 .idea/
 gdd.md
 notes.md
