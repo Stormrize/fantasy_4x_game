@@ -7,6 +7,7 @@ use bevy::prelude::{
 use bevy_common_assets::ron::RonAssetPlugin;
 use serde::Deserialize;
 
+use crate::io::in_game_loading::boss_assets_loader_plugin::BossAssets;
 use crate::io::in_game_loading::building_assets_loader_plugin::BuildingAssets;
 use crate::io::loading_utils::{all_data_loaded, all_handles_loaded};
 use crate::world::game_configs::{ConfigType, UiConfig};
@@ -87,6 +88,7 @@ fn start_loading_game_assets(
         }
     }
     commands.insert_resource(BuildingAssets::load(&asset_server));
+    commands.insert_resource(BossAssets::load(&asset_server));
 
     println!("started loading game assets");
     commands.insert_resource(RawRacesAssetsData(vec));
@@ -218,6 +220,7 @@ fn parse_color(color: Option<Color>) -> Color {
 fn all_game_assets_loaded(
     races_assets_registry: &RacesAssetsRegistry,
     building_assets: &BuildingAssets,
+    boss_assets: &BossAssets,
     asset_server: &AssetServer,
 ) -> bool {
     all_handles_loaded(
@@ -225,7 +228,8 @@ fn all_game_assets_loaded(
             .0
             .values()
             .flat_map(|race_assets| race_assets.handles())
-            .chain(building_assets.handles()),
+            .chain(building_assets.handles())
+            .chain(boss_assets.handles()),
         asset_server,
     )
 }
@@ -233,10 +237,16 @@ fn all_game_assets_loaded(
 fn game_assets_ready(
     assets_registry: Res<RacesAssetsRegistry>,
     building_assets: Res<BuildingAssets>,
+    boss_assets: Res<BossAssets>,
     asset_server: Res<AssetServer>,
     mut next_state: ResMut<NextState<GameAssetsLoadingState>>,
 ) {
-    if all_game_assets_loaded(&assets_registry, &building_assets, &asset_server) {
+    if all_game_assets_loaded(
+        &assets_registry,
+        &building_assets,
+        &boss_assets,
+        &asset_server,
+    ) {
         println!("Game assets loaded");
         next_state.set(GameAssetsLoadingState::Ready);
     }
@@ -260,6 +270,7 @@ impl Plugin for GameAssetsLoader {
             .init_resource::<RawRacesAssetsData>()
             .init_resource::<RacesAssetsRegistry>()
             .init_resource::<BuildingAssets>()
+            .init_resource::<BossAssets>()
             .add_plugins(RonAssetPlugin::<RawRaceAssets>::new(&["ron"]))
             .add_systems(
                 OnEnter(GameAssetsLoadingState::Loading),

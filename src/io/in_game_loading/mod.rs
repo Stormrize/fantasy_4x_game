@@ -10,6 +10,7 @@ use crate::{
     io::in_game_loading::game_assets_loader_plugin::{GameAssetsLoader, GameAssetsLoadingState},
 };
 
+pub mod boss_assets_loader_plugin;
 pub mod building_assets_loader_plugin;
 pub mod game_assets_loader_plugin;
 

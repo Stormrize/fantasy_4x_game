@@ -26,6 +26,27 @@ pub enum BossType {
 
 impl BossType {
     pub const ALL: [BossType; 3] = [BossType::Attacker, BossType::Tanky, BossType::Mana];
+
+    /// Model path for this boss, relative to `assets/`.
+    pub fn model_path(&self) -> &'static str {
+        use BossType::*;
+        match self {
+            Attacker => "models/bosses/ravager.glb#Scene0",
+            Tanky => "models/bosses/bloated_horror.glb#Scene0",
+            Mana => "models/bosses/arcane_colossus.glb#Scene0",
+        }
+    }
+
+    /// Preview icon path for this boss, relative to `assets/`.
+    #[allow(dead_code)]
+    pub fn icon_path(&self) -> &'static str {
+        use BossType::*;
+        match self {
+            Attacker => "models/bosses/ravager.png",
+            Tanky => "models/bosses/bloated_horror.png",
+            Mana => "models/bosses/arcane_colossus.png",
+        }
+    }
 }
 
 /// Shape of a boss attack on the hex grid.
