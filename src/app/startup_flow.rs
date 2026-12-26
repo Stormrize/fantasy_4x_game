@@ -74,7 +74,6 @@ fn fold_ui_config(
         None,
         races_data,
         units_data,
-        Default::default(),
         icons,
         localization,
         fonts,

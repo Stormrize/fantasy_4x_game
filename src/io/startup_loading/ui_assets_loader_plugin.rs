@@ -59,10 +59,7 @@ pub struct RacesUiData {
 }
 
 // loading systems
-fn start_loading_races(
-    asset_server: Res<AssetServer>,
-    mut races_ui_registry: ResMut<RacesUiData>,
-) {
+fn start_loading_races(asset_server: Res<AssetServer>, mut races_ui_registry: ResMut<RacesUiData>) {
     for content in RACE_MANIFEST_CONTENTS {
         let data = ron::from_str::<RawRaceData>(content).unwrap();
 
@@ -167,7 +164,6 @@ impl Plugin for RaceManifestsLoader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::game_resources::data::building::BuildingsData;
     use std::path::{Path, PathBuf};
 
     fn asset_path(path: &str) -> PathBuf {
@@ -202,10 +198,6 @@ mod tests {
             {
                 assert_asset(path);
             }
-
-            let building_data = std::fs::read_to_string(asset_path(&data.building_data)).unwrap();
-            let parsed: BuildingsData = ron::from_str(&building_data).unwrap();
-            assert!(parsed.0.is_empty(), "unexpected per-race buildings");
         }
     }
 }

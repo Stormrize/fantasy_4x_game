@@ -1,16 +1,16 @@
 use crate::world::components::{
     AiDifficulty, Food, Gold, Id, Mana, MapShape, MapSize, PlayerRace, PlayerType, Science,
 };
-use crate::world::game_resources::data::building::{BuildingType, BuildingsData};
+use crate::world::game_resources::data::building::BuildingType;
 use crate::world::game_resources::data::icons::Icons;
 use crate::world::game_resources::data::ui_race_data::UiRaceData;
-use crate::world::game_resources::data::unit::UnitsData;
+use crate::world::game_resources::data::unit::{UnitLevel, UnitType, UnitsData};
 use crate::world::game_resources::data::visual_race_data::RaceAssets;
 use crate::world::settings::SettingsConfig;
 use crate::world::ui_and_graphic_resources::fonts::Fonts;
 use crate::world::ui_and_graphic_resources::localization::{Language, Localization};
 use bevy::asset::Handle;
-use bevy::platform::collections::HashMap;
+use bevy::platform::collections::{HashMap, HashSet};
 use bevy::prelude::Resource;
 use bevy::text::Font;
 use bevy::world_serialization::WorldAsset;
@@ -45,10 +45,21 @@ pub struct PlayerData {
     pub player_race: PlayerRace,
     /// Rare resources (scrolls) collected on the map.
     pub inventory: Vec<RareResource>,
+    /// Buildings unlocked with science. Buildings with zero cost are always
+    /// available and do not need an entry here.
+    pub unlocked_buildings: HashSet<BuildingType>,
+    /// Highest unlocked level per combat unit archetype. A missing entry means
+    /// the archetype is still locked.
+    pub unlocked_units: HashMap<UnitType, UnitLevel>,
 }
 
 impl PlayerData {
     pub fn new(id: Id, player_race: PlayerRace) -> Self {
+        let unlocked_buildings = BuildingType::ALL
+            .into_iter()
+            .filter(|building| building.unlock_science() == 0)
+            .collect();
+        let unlocked_units = HashMap::from([(UnitType::Helper, UnitLevel::Beginner)]);
         Self {
             id,
             gold: 10,
@@ -60,6 +71,32 @@ impl PlayerData {
             kills_this_round: 0,
             player_race,
             inventory: Vec::new(),
+            unlocked_buildings,
+            unlocked_units,
+        }
+    }
+
+    /// Whether `building` is available to this player. Buildings that need no
+    /// science are always unlocked.
+    pub fn building_unlocked(&self, building: BuildingType) -> bool {
+        building.unlock_science() == 0 || self.unlocked_buildings.contains(&building)
+    }
+
+    /// Whether this player has unlocked `level` of `unit_type`.
+    pub fn unit_level_unlocked(&self, unit_type: UnitType, level: UnitLevel) -> bool {
+        if unit_type.unlock_science(level) == 0 {
+            return true;
+        }
+        self.unlocked_units
+            .get(&unit_type)
+            .is_some_and(|unlocked| *unlocked >= level)
+    }
+
+    /// Next level of `unit_type` the player can unlock with science, if any.
+    pub fn next_unit_level(&self, unit_type: UnitType) -> Option<UnitLevel> {
+        match self.unlocked_units.get(&unit_type) {
+            None => Some(UnitLevel::Beginner),
+            Some(level) => level.next(),
         }
     }
 }
@@ -205,8 +242,6 @@ pub struct UiConfig {
     /// Unit stats for every race, loaded once at startup so both the UI and
     /// the in-game logic can read them from a single place.
     pub units_data: HashMap<PlayerRace, UnitsData>,
-    /// Building stats for every race, loaded once at startup.
-    pub buildings_data: HashMap<PlayerRace, BuildingsData>,
     /// Shared UI icons for every race.
     pub icons: Icons,
     /// Loaded localization tables, keyed by language.
@@ -220,7 +255,6 @@ impl UiConfig {
         player_race: Option<PlayerRace>,
         races_data: HashMap<PlayerRace, UiRaceData>,
         units_data: HashMap<PlayerRace, UnitsData>,
-        buildings_data: HashMap<PlayerRace, BuildingsData>,
         icons: Icons,
         localization: Localization,
         fonts: Fonts,
@@ -229,7 +263,6 @@ impl UiConfig {
             player_race,
             races_data,
             units_data,
-            buildings_data,
             icons,
             localization,
             fonts,
@@ -243,11 +276,6 @@ impl UiConfig {
     /// Unit data for `race`, or `None` if the race has no loaded units asset.
     pub fn units_data_of(&self, race: &PlayerRace) -> Option<&UnitsData> {
         self.units_data.get(race)
-    }
-
-    /// Building data for `race`, or `None` if the race has no loaded buildings asset.
-    pub fn buildings_data_of(&self, race: &PlayerRace) -> Option<&BuildingsData> {
-        self.buildings_data.get(race)
     }
 
     /// Font handle for the currently selected language.
@@ -264,7 +292,6 @@ impl UiConfig {
 #[derive(Resource, Debug)]
 pub struct GameLogicConfig {
     pub units_data: HashMap<PlayerRace, UnitsData>,
-    pub buildings_data: HashMap<PlayerRace, BuildingsData>,
     pub players: Vec<Player>,
     pub terrain_size: usize,
     pub ai_difficulty: Option<AiDifficulty>,
@@ -277,7 +304,6 @@ pub struct GameLogicConfig {
 impl GameLogicConfig {
     pub fn new(
         units_data: HashMap<PlayerRace, UnitsData>,
-        buildings_data: HashMap<PlayerRace, BuildingsData>,
         config: &PlayerConfig,
         local_config: &LocalPlayerConfig,
     ) -> Self {
@@ -299,7 +325,6 @@ impl GameLogicConfig {
 
         Self {
             units_data,
-            buildings_data,
             players,
             terrain_size: config.map_size as usize,
             ai_difficulty,
@@ -370,4 +395,24 @@ pub enum GameModeConfig {
 pub struct ConfigType {
     pub player_config: PlayerConfig,
     pub game_mode: GameModeConfig,
+}
+
+#[cfg(test)]
+mod player_unlock_tests {
+    use super::*;
+
+    #[test]
+    fn new_player_starts_with_free_buildings_and_locked_tree() {
+        let player = PlayerData::new(Id(0), PlayerRace::default());
+        assert!(player.building_unlocked(BuildingType::Capital));
+        assert!(player.building_unlocked(BuildingType::House));
+        assert!(!player.building_unlocked(BuildingType::Watchtower));
+        assert!(!player.building_unlocked(BuildingType::Road));
+        assert!(!player.unit_level_unlocked(UnitType::DamageDealer, UnitLevel::Beginner));
+        assert_eq!(
+            player.next_unit_level(UnitType::DamageDealer),
+            Some(UnitLevel::Beginner)
+        );
+        assert!(player.unit_level_unlocked(UnitType::Helper, UnitLevel::Beginner));
+    }
 }

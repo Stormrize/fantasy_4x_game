@@ -5,7 +5,7 @@ use bevy::prelude::{
 };
 
 use crate::io::loading_utils::all_handles_loaded;
-use crate::world::game_resources::data::building::BuildingType;
+use crate::world::game_resources::data::building::{BuildingBranch, BuildingType};
 use crate::world::game_resources::data::icons::{GATHER_ICON_PATH, Icons};
 use crate::world::game_resources::data::unit::UnitType;
 
@@ -14,6 +14,7 @@ use crate::world::game_resources::data::unit::UnitType;
 #[derive(Resource, Default, Debug)]
 pub struct SharedIcons(pub Icons);
 
+#[allow(clippy::field_reassign_with_default)]
 fn load_shared_icons(asset_server: &AssetServer) -> Icons {
     let mut icons = Icons::default();
     icons.gather = asset_server.load(GATHER_ICON_PATH);
@@ -29,6 +30,12 @@ fn load_shared_icons(asset_server: &AssetServer) -> Icons {
             icons
                 .buildings
                 .insert(building_type, asset_server.load(path));
+        }
+    }
+
+    for branch in BuildingBranch::TREE_BRANCHES {
+        if let Some(path) = branch.icon_path() {
+            icons.branches.insert(branch, asset_server.load(path));
         }
     }
 
@@ -91,6 +98,11 @@ mod tests {
         }
         for building_type in BuildingType::ALL {
             if let Some(path) = building_type.icon_path() {
+                assert_asset(path);
+            }
+        }
+        for branch in BuildingBranch::TREE_BRANCHES {
+            if let Some(path) = branch.icon_path() {
                 assert_asset(path);
             }
         }

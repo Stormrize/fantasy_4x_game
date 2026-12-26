@@ -113,12 +113,8 @@ fn build_game_logic_config(
         GameModeConfig::Local(config) => {
             // `UiConfig` already holds the startup-loaded data for every race,
             // so the game logic just clones the relevant stats out of it.
-            let game_logic_config = GameLogicConfig::new(
-                ui_config.units_data.clone(),
-                ui_config.buildings_data.clone(),
-                player_config,
-                config,
-            );
+            let game_logic_config =
+                GameLogicConfig::new(ui_config.units_data.clone(), player_config, config);
             commands.insert_resource(game_logic_config);
 
             let players = config
