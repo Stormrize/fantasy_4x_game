@@ -7,6 +7,7 @@ use bevy_persistent::Persistent;
 
 use crate::app::AppState;
 use crate::generation::MapGenerationLoadingState;
+use crate::io::in_game_loading::boss_assets_loader_plugin::BossAssets;
 use crate::io::in_game_loading::building_assets_loader_plugin::BuildingAssets;
 use crate::io::in_game_loading::game_assets_loader_plugin::{
     GameAssetsLoadingState, RacesAssetsRegistry,
@@ -50,6 +51,7 @@ pub(super) fn build_game_configs(
     mut ui_config: ResMut<UiConfig>,
     mut races_assets_data: ResMut<RacesAssetsRegistry>,
     mut building_assets: ResMut<BuildingAssets>,
+    mut boss_assets: ResMut<BossAssets>,
     mut commands: Commands,
 ) {
     let player_config = &config.player_config;
@@ -65,6 +67,7 @@ pub(super) fn build_game_configs(
         &settings,
         &mut races_assets_data,
         &mut building_assets,
+        &mut boss_assets,
         &mut commands,
     );
     build_game_logic_config(&ui_config, player_config, &config.game_mode, &mut commands);
@@ -136,19 +139,23 @@ fn build_render_config(
     settings_config: &SettingsConfig,
     races_assets_data: &mut RacesAssetsRegistry,
     building_assets: &mut BuildingAssets,
+    boss_assets: &mut BossAssets,
     commands: &mut Commands,
 ) {
     let races_assets_registry = std::mem::take(races_assets_data);
     let building_assets = std::mem::take(building_assets).into_models();
+    let boss_assets = std::mem::take(boss_assets).into_models();
     let render_config = RenderConfig::new(
         player_config,
         settings_config,
         races_assets_registry.0,
         building_assets,
+        boss_assets,
     );
     commands.insert_resource(render_config);
     commands.remove_resource::<RacesAssetsRegistry>();
     commands.remove_resource::<BuildingAssets>();
+    commands.remove_resource::<BossAssets>();
 }
 
 fn update_ui(player_config: &PlayerConfig, ui_config: &mut UiConfig) {

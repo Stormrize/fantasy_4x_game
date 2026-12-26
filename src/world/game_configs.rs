@@ -1,6 +1,7 @@
 use crate::world::components::{
     AiDifficulty, Food, Gold, Id, Mana, MapShape, MapSize, PlayerRace, PlayerType, Science,
 };
+use crate::world::game_resources::data::boss::BossType;
 use crate::world::game_resources::data::building::BuildingType;
 use crate::world::game_resources::data::icons::Icons;
 use crate::world::game_resources::data::ui_race_data::UiRaceData;
@@ -207,6 +208,7 @@ impl GenerationConfig {
 pub struct RenderConfig {
     pub assets_registry: HashMap<PlayerRace, RaceAssets>,
     pub building_assets: HashMap<BuildingType, Handle<WorldAsset>>,
+    pub boss_assets: HashMap<BossType, Handle<WorldAsset>>,
     pub preload_margin_chunks: u8, //1
     pub unload_margin_chunks: u8,  //1
     pub terrain_size: usize,       //8
@@ -220,10 +222,12 @@ impl RenderConfig {
         settings_config: &SettingsConfig,
         assets_registry: HashMap<PlayerRace, RaceAssets>,
         building_assets: HashMap<BuildingType, Handle<WorldAsset>>,
+        boss_assets: HashMap<BossType, Handle<WorldAsset>>,
     ) -> Self {
         Self {
             assets_registry,
             building_assets,
+            boss_assets,
             preload_margin_chunks: settings_config.preload_margin_chunks,
             unload_margin_chunks: settings_config.unload_margin_chunks,
             terrain_size: player_config.map_size as usize,
