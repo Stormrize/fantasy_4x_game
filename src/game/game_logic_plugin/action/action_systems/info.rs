@@ -1,9 +1,9 @@
 use bevy::math::IVec2;
 
-use crate::game::game_logic_plugin::action::action_systems::{ActionCtx, tile};
-use crate::game::game_logic_plugin::components::TileLayer;
+use crate::game::game_logic_plugin::action::action_systems::ActionCtx;
 use crate::world::components::GameMode;
-use crate::world::game_resources::data::resource::ResourceType;
+use crate::world::components::TileLayer;
+use crate::world::grid::tile;
 use crate::world::ui_and_graphic_resources::in_game_ui::glossary_state::GlossaryNode;
 
 /// Inspects the cell and reveals the matching codex entry.
@@ -46,15 +46,17 @@ fn glossary_node(ctx: &ActionCtx, x: usize, y: usize, layer: TileLayer) -> Optio
             let (_, race, building_type, ..) = ctx.buildings.get(entity).ok()?;
             Some(GlossaryNode::Building(race.clone(), *building_type))
         }
+        TileLayer::Boss => {
+            let entity = ctx.bosses_map.get(x, y)?;
+            let (race, boss_type) = ctx.boss_meta.get(entity).ok()?;
+            Some(GlossaryNode::Boss(race.clone(), *boss_type))
+        }
         TileLayer::Resource => {
             let resource = ctx.resource_map.get(x, y)?;
-            let race = resource.owner_race().clone();
-            match resource {
-                ResourceType::Common(common) => {
-                    Some(GlossaryNode::CommonResource(race, common.kind))
-                }
-                ResourceType::Rare(rare) => Some(GlossaryNode::RareResource(race, rare.kind)),
-            }
+            Some(GlossaryNode::CommonResource(
+                resource.owner_race.clone(),
+                resource.kind,
+            ))
         }
         TileLayer::Terrain => {
             let (race, terrain) = match ctx.terrain.get_biome(x, y) {

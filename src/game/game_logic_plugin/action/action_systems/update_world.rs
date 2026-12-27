@@ -20,6 +20,7 @@ use crate::game::game_logic_plugin::ai::profile::AiProfile;
 use crate::world::components::{Food, GameMode, Gold, Id, PlayerType, Science};
 use crate::world::game_configs::{GameLogicConfig, Player};
 use crate::world::game_resources::data::buffs_and_debuffs::{Buff, Debuff};
+use crate::world::game_resources::data::building::BuildingEffect;
 
 /// Round upkeep for every player.
 pub fn update_world(ctx: &mut ActionCtx) {
@@ -32,8 +33,9 @@ pub fn update_world(ctx: &mut ActionCtx) {
     reset_movement_points(ctx);
     apply_movement_modifiers(ctx);
 
-    // Economy.
+    // Economy and support buildings.
     collect_income(ctx);
+    heal_units(ctx);
 }
 
 fn reset_movement_points(ctx: &mut ActionCtx) {
@@ -43,32 +45,49 @@ fn reset_movement_points(ctx: &mut ActionCtx) {
 }
 
 fn apply_movement_modifiers(ctx: &mut ActionCtx) {
-    for (entity, _, max, mut movement) in ctx.movers.iter_mut() {
-        let Ok((.., buffs, debuffs, _)) = ctx.combat_units.get(entity) else {
-            continue;
-        };
-
+    let size = ctx.units_map.size;
+    for (entity, id, max, mut movement) in ctx.movers.iter_mut() {
         let mut bonus: i32 = 0;
-        for entry in &buffs.0 {
-            if entry.turns_offset() == 0
-                && let Buff::MovementBuff {
-                    movement_points, ..
-                } = entry
-            {
-                bonus += i32::from(*movement_points);
+        if let Ok((_, _, _, _, _, _, buffs, debuffs, _)) = ctx.combat_units.get(entity) {
+            for entry in &buffs.0 {
+                if entry.turns_offset() == 0
+                    && let Buff::MovementBuff {
+                        movement_points, ..
+                    } = entry
+                {
+                    bonus += i32::from(*movement_points);
+                }
             }
-        }
-        for entry in &debuffs.0 {
-            if entry.turns_offset() == 0
-                && let Debuff::Slowdown {
-                    movement_points, ..
-                } = entry
-            {
-                bonus -= i32::from(*movement_points);
+            for entry in &debuffs.0 {
+                if entry.turns_offset() == 0
+                    && let Debuff::Slowdown {
+                        movement_points, ..
+                    } = entry
+                {
+                    bonus -= i32::from(*movement_points);
+                }
             }
         }
 
-        movement.0 = (max.0 as i32 + bonus).max(0) as u16;
+        // Road grants +1 movement to a unit standing on its own road tile.
+        let mut road_bonus: i32 = 0;
+        if let Some(index) = ctx
+            .units_map
+            .map
+            .iter()
+            .position(|slot| *slot == Some(entity))
+        {
+            let (row, col) = (index / size, index % size);
+            if let Some(building) = ctx.buildings_map.get(row, col)
+                && let Ok((owner, _, _, level, levels)) = ctx.buildings.get(building)
+                && *owner == *id
+                && let BuildingEffect::Road { movement_bonus } = levels.stats(*level).effect()
+            {
+                road_bonus = i32::from(movement_bonus);
+            }
+        }
+
+        movement.0 = (max.0 as i32 + bonus + road_bonus).max(0) as u16;
     }
 }
 
@@ -127,34 +146,74 @@ fn advance_units(ctx: &mut ActionCtx) {
     }
 }
 
+/// Total effects of all of the player's buildings for the round.
+#[derive(Default, Clone, Copy)]
+struct BuildingTotals {
+    gold: u32,
+    food: u32,
+    science: u32,
+    maintenance: u32,
+    max_mana: u16,
+    mana_regen: u16,
+    mana_per_kill: u16,
+    heal: u16,
+}
+
+fn building_totals(ctx: &ActionCtx, player_id: Id) -> BuildingTotals {
+    let mut totals = BuildingTotals::default();
+    for slot in &ctx.buildings_map.map {
+        let Some(entity) = *slot else { continue };
+        let Ok((building_id, _, _, level, levels)) = ctx.buildings.get(entity) else {
+            continue;
+        };
+        if *building_id != player_id {
+            continue;
+        }
+        let stats = levels.stats(*level);
+        totals.gold += stats.gold() as u32;
+        totals.food += stats.food() as u32;
+        totals.science += stats.science() as u32;
+        totals.maintenance += stats.maintenance() as u32;
+        match stats.effect() {
+            BuildingEffect::MaxMana { amount } => {
+                totals.max_mana = totals.max_mana.saturating_add(amount);
+            }
+            BuildingEffect::ManaRegen { amount } => {
+                totals.mana_regen = totals.mana_regen.saturating_add(amount);
+            }
+            BuildingEffect::SoulCollector { mana_per_kill } => {
+                totals.mana_per_kill = totals.mana_per_kill.saturating_add(mana_per_kill);
+            }
+            BuildingEffect::Heal { health } => {
+                totals.heal = totals.heal.saturating_add(health);
+            }
+            _ => {}
+        }
+    }
+    totals
+}
+
 fn collect_income(ctx: &mut ActionCtx) {
+    let player_ids: Vec<Id> = ctx.players.0.iter().map(|p| p.id).collect();
+    let totals: Vec<(Id, BuildingTotals)> = player_ids
+        .into_iter()
+        .map(|id| (id, building_totals(ctx, id)))
+        .collect();
+
     for data in ctx.players.0.iter_mut() {
+        let Some(totals) = totals
+            .iter()
+            .find(|(id, _)| *id == data.id)
+            .map(|(_, totals)| *totals)
+        else {
+            continue;
+        };
         let player = player_of(&ctx.config, data.id);
         let multiplier = AiProfile::income_multiplier_for(&ctx.config, player);
 
-        let mut gold: u32 = 0;
-        let mut food: u32 = 0;
-        let mut science: u32 = 0;
-        let mut maintenance: u32 = 0;
-
-        for slot in &ctx.buildings_map.map {
-            let Some(entity) = *slot else { continue };
-            let Ok((building_id, _, _, level, levels)) = ctx.buildings.get(entity) else {
-                continue;
-            };
-            if *building_id != data.id {
-                continue;
-            }
-            let stats = levels.stats(*level);
-            gold += stats.gold() as u32;
-            food += stats.food() as u32;
-            science += stats.science() as u32;
-            maintenance += stats.maintenance() as u32;
-        }
-
-        gold = ((gold as f32) * multiplier).round() as u32;
-        food = ((food as f32) * multiplier).round() as u32;
-        science = ((science as f32) * multiplier).round() as u32;
+        let gold = ((totals.gold as f32) * multiplier).round() as u32;
+        let food = ((totals.food as f32) * multiplier).round() as u32;
+        let science = ((totals.science as f32) * multiplier).round() as u32;
 
         if matches!(ctx.turn_manager.game_mode, GameMode::Online) {
             // TODO: send http request
@@ -162,13 +221,41 @@ fn collect_income(ctx: &mut ActionCtx) {
 
         data.gold = data
             .gold
-            .saturating_add(gold.saturating_sub(maintenance) as Gold);
+            .saturating_add(gold.saturating_sub(totals.maintenance) as Gold);
         data.food = data.food.saturating_add(food as Food);
         data.science = data.science.saturating_add(science as Science);
+
+        // Mana Source sets the maximum, Accumulator and Soul Collector add regen.
+        data.maximum_mana = data.base_maximum_mana.saturating_add(totals.max_mana);
+        let regen = MANA_REGENERATION
+            .saturating_add(totals.mana_regen)
+            .saturating_add(totals.mana_per_kill.saturating_mul(data.kills_this_round));
         data.current_mana = data
             .current_mana
-            .saturating_add(MANA_REGENERATION)
+            .saturating_add(regen)
             .min(data.maximum_mana);
+        data.kills_this_round = 0;
+    }
+}
+
+/// Infirmary heals the owner's combat units between turns.
+fn heal_units(ctx: &mut ActionCtx) {
+    let player_ids: Vec<Id> = ctx.players.0.iter().map(|p| p.id).collect();
+    let heals: Vec<(Id, u16)> = player_ids
+        .into_iter()
+        .filter_map(|id| {
+            let heal = building_totals(ctx, id).heal;
+            (heal > 0).then_some((id, heal))
+        })
+        .collect();
+    if heals.is_empty() {
+        return;
+    }
+
+    for (_, id, _, stats, mut hp, ..) in ctx.combat_units.iter_mut() {
+        if let Some((_, heal)) = heals.iter().find(|(pid, _)| pid == id) {
+            hp.0 = hp.0.saturating_add(*heal).min(stats.health);
+        }
     }
 }
 

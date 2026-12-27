@@ -1,8 +1,9 @@
 use bevy::math::IVec2;
 
-use crate::game::events::action_messages::RevealSource;
-use crate::game::game_logic_plugin::action::action_systems::{ActionCtx, tile};
+use crate::game::game_logic_plugin::action::action_systems::ActionCtx;
+use crate::world::events::action_messages::RevealSource;
 use crate::world::game_resources::data::resource::RareKind;
+use crate::world::grid::tile;
 
 /// Updates fog around `center`.
 /// Plain function: called from the router (`Action::RevealMap`) and from `move_entity`.
@@ -25,7 +26,7 @@ pub fn fog_update(ctx: &mut ActionCtx, center: IVec2, source: RevealSource, full
             };
             ctx.fog_map.clear_visibility();
             ctx.fog_map
-                .reveal_area(x, y, radius, owner, local_id, true, full);
+                .reveal_area(x, y, radius, local_id, owner, true, full);
         }
         RevealSource::Building => {
             let Some((owner, see_radius)) = ctx
@@ -38,7 +39,7 @@ pub fn fog_update(ctx: &mut ActionCtx, center: IVec2, source: RevealSource, full
             };
             ctx.fog_map.clear_visibility();
             ctx.fog_map
-                .reveal_area(x, y, see_radius as usize, owner, local_id, true, full);
+                .reveal_area(x, y, see_radius as usize, local_id, owner, true, full);
         }
         RevealSource::RevealScroll => {
             // Uses up one scroll of the current player (replaces the old `reveal_map` system).
@@ -59,7 +60,7 @@ pub fn fog_update(ctx: &mut ActionCtx, center: IVec2, source: RevealSource, full
             };
             let radius = player.inventory.remove(index).power as usize;
             ctx.fog_map
-                .reveal_area(x, y, radius, player_id, local_id, true, full);
+                .reveal_area(x, y, radius, local_id, player_id, true, full);
         }
     }
 }

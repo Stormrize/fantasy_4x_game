@@ -15,15 +15,15 @@ use crate::world::events::render_action_messages::{
     RenderAttackEntity, RenderBuildEntity, RenderGatherEntity, RenderMoveEntity,
 };
 use crate::world::game_configs::{GameLogicConfig, Player, PlayerData, Players};
+use crate::world::game_resources::boss_map::BossMap;
 use crate::world::game_resources::building_map::BuildingMap;
 use crate::world::game_resources::data::biome::{Biome, BiomeType};
+use crate::world::game_resources::data::boss::{Boss, BossType};
 use crate::world::game_resources::data::buffs_and_debuffs::{Buff, Buffs, Debuff, Debuffs};
 use crate::world::game_resources::data::building::{
     Building, BuildingData, BuildingLevel, BuildingType,
 };
-use crate::world::game_resources::data::resource::{
-    CommonKind, CommonResource, RareKind, RareResource, ResourceType,
-};
+use crate::world::game_resources::data::resource::{CommonKind, CommonResource};
 use crate::world::game_resources::data::unit::{
     CombatBasicStats, CombatUnit, CombatUnitData, CurrentHp, FieldOfView, HELPER, Helper,
     HelperBasicStats, HelperData, LevelAbilities, LevelCost, MovementPoints, MovementPointsMax,
@@ -178,6 +178,14 @@ pub fn test_player(id: Id, race: PlayerRace) -> PlayerData {
     player.current_mana = 100;
     player.maximum_mana = 100;
     player.base_maximum_mana = 100;
+    // Generic action tests assume everything is already researched; unlock
+    // tests reset this state explicitly.
+    for building in BuildingType::ALL {
+        player.unlocked_buildings.insert(building);
+    }
+    for unit_type in UnitType::ALL {
+        player.unlocked_units.insert(unit_type, UnitLevel::Holy);
+    }
     player
 }
 
@@ -205,6 +213,10 @@ impl TestWorld {
             map: vec![None; size * size],
             size,
         };
+        let bosses = BossMap {
+            map: vec![None; size * size],
+            size,
+        };
         let resources = ResourceMap {
             map: vec![None; size * size],
             size,
@@ -228,7 +240,6 @@ impl TestWorld {
 
         let config = GameLogicConfig {
             units_data,
-            buildings_data: HashMap::new(),
             players: vec![Player::new(ENEMY_ID, PlayerType::Bot)],
             terrain_size: size,
             ai_difficulty: Some(AiDifficulty::Normal),
@@ -241,6 +252,7 @@ impl TestWorld {
         world.insert_resource(cost_grid);
         world.insert_resource(units);
         world.insert_resource(buildings);
+        world.insert_resource(bosses);
         world.insert_resource(resources);
         world.insert_resource(fog);
         world.insert_resource(config);
@@ -499,6 +511,19 @@ impl TestWorld {
         entity
     }
 
+    pub fn spawn_boss(
+        &mut self,
+        pos: IVec2,
+        id: Id,
+        race: PlayerRace,
+        boss_type: BossType,
+    ) -> Entity {
+        let entity = self.world.spawn(Boss::new(id, race, boss_type)).id();
+        let idx = self.idx(pos);
+        self.world.resource_mut::<BossMap>().map[idx] = Some(entity);
+        entity
+    }
+
     pub fn put_common_resource(
         &mut self,
         pos: IVec2,
@@ -508,29 +533,12 @@ impl TestWorld {
         owner_race: PlayerRace,
     ) {
         let idx = self.idx(pos);
-        self.world.resource_mut::<ResourceMap>().map[idx] =
-            Some(ResourceType::Common(CommonResource {
-                kind,
-                amount,
-                owner_id,
-                owner_race,
-            }));
-    }
-
-    pub fn put_rare_resource(
-        &mut self,
-        pos: IVec2,
-        kind: RareKind,
-        power: u32,
-        owner_race: PlayerRace,
-    ) {
-        let idx = self.idx(pos);
-        self.world.resource_mut::<ResourceMap>().map[idx] =
-            Some(ResourceType::Rare(RareResource {
-                kind,
-                owner_race,
-                power,
-            }));
+        self.world.resource_mut::<ResourceMap>().map[idx] = Some(CommonResource {
+            kind,
+            amount,
+            owner_id,
+            owner_race,
+        });
     }
 
     pub fn alive(&self, entity: Entity) -> bool {

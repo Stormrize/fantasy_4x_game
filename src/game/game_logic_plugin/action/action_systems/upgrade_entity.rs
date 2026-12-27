@@ -1,9 +1,10 @@
 use bevy::math::IVec2;
 
-use crate::game::events::render_action_messages::RenderBuildEntity;
-use crate::game::game_logic_plugin::action::action_systems::{ActionCtx, tile};
-use crate::game::game_logic_plugin::components::TileLayer;
+use crate::game::game_logic_plugin::action::action_systems::ActionCtx;
 use crate::world::components::GameMode;
+use crate::world::components::TileLayer;
+use crate::world::events::render_action_messages::RenderBuildEntity;
+use crate::world::grid::tile;
 
 /// Upgrades a building or a unit of the current player, paying gold.
 pub fn upgrade_entity(ctx: &mut ActionCtx, pos: IVec2, layer: TileLayer) {
@@ -21,9 +22,13 @@ fn upgrade_building(ctx: &mut ActionCtx, x: usize, y: usize) {
     let Some(entity) = ctx.buildings_map.get(x, y) else {
         return;
     };
-    let Ok((id, _, _, mut level, levels)) = ctx.buildings.get_mut(entity) else {
+    let Ok((id, _, building_type, mut level, levels)) = ctx.buildings.get_mut(entity) else {
         return;
     };
+    // Paths branch buildings have no upgrades.
+    if !building_type.has_upgrades() {
+        return;
+    }
     let Some(current_player) = ctx.turn_manager.current_player else {
         return;
     };

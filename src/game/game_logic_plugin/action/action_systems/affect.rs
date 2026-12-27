@@ -18,15 +18,17 @@
 use bevy::math::IVec2;
 use bevy::prelude::Entity;
 
-use crate::game::events::action_messages::Clear;
-use crate::game::events::render_action_messages::RenderAttackEntity;
+use crate::game::game_logic_plugin::action::action_systems::ActionCtx;
 use crate::game::game_logic_plugin::action::action_systems::effects::EffectTarget;
-use crate::game::game_logic_plugin::action::action_systems::{ActionCtx, tile};
 use crate::world::components::{Id, PlayerRace};
+use crate::world::events::action_messages::Clear;
+use crate::world::events::render_action_messages::RenderAttackEntity;
 use crate::world::game_resources::data::buffs_and_debuffs::{Buff, Debuff};
+use crate::world::game_resources::data::building::BuildingEffect;
 use crate::world::game_resources::data::unit::{
     CombatBasicStats, UniqueLevelAbility, UnitLevel, UnitType,
 };
+use crate::world::grid::tile;
 
 /// Hex distance between two tiles.
 fn distance(a: IVec2, b: IVec2) -> u16 {
@@ -66,7 +68,7 @@ pub fn apply_attack(ctx: &mut ActionCtx, unit_pos: IVec2, target_pos: IVec2, ski
         return;
     };
 
-    let Some(attacker) = read_attacker(ctx, attacker_entity) else {
+    let Some(mut attacker) = read_attacker(ctx, attacker_entity) else {
         return;
     };
     let Some(target_owner) = ctx.all_units.get(target_entity).ok().copied() else {
@@ -75,6 +77,13 @@ pub fn apply_attack(ctx: &mut ActionCtx, unit_pos: IVec2, target_pos: IVec2, ski
     let Some(target_defense) = read_defense(ctx, target_entity) else {
         return;
     };
+
+    // Beacon (+attack) and Protection Totem (+defense) auras affect friendly units
+    // within the building's radius.
+    let (aura_attack, _) = aura_bonus(ctx, attacker.owner, unit_pos);
+    attacker.stats.attack = attacker.stats.attack.saturating_add(aura_attack);
+    let (_, aura_defense) = aura_bonus(ctx, target_owner, target_pos);
+    let target_defense = target_defense.saturating_add(aura_defense);
 
     let is_ally = attacker.owner == target_owner;
 
@@ -150,6 +159,7 @@ pub fn apply_attack(ctx: &mut ActionCtx, unit_pos: IVec2, target_pos: IVec2, ski
 
     // Damage.
     if damage > 0 && !is_ally && damage_target(ctx, target_entity, damage) {
+        credit_kill(ctx, attacker.owner, target_owner);
         remove_unit(ctx, target_entity, tx, ty);
         ctx.clear.write(Clear);
         return;
@@ -212,6 +222,7 @@ pub fn apply_attack(ctx: &mut ActionCtx, unit_pos: IVec2, target_pos: IVec2, ski
     }
 
     if dead_after {
+        credit_kill(ctx, attacker.owner, target_owner);
         remove_unit(ctx, target_entity, tx, ty);
     } else {
         ctx.render_attack.write(RenderAttackEntity {
@@ -219,6 +230,47 @@ pub fn apply_attack(ctx: &mut ActionCtx, unit_pos: IVec2, target_pos: IVec2, ski
         });
     }
     ctx.clear.write(Clear);
+}
+
+/// Total aura bonuses (attack, defense) for a unit owned by `owner` at `pos`.
+fn aura_bonus(ctx: &ActionCtx, owner: Id, pos: IVec2) -> (u16, u16) {
+    let mut attack = 0u16;
+    let mut defense = 0u16;
+    let size = ctx.buildings_map.size;
+    for (index, slot) in ctx.buildings_map.map.iter().enumerate() {
+        let Some(entity) = *slot else { continue };
+        let Ok((building_id, _, _, level, levels)) = ctx.buildings.get(entity) else {
+            continue;
+        };
+        if *building_id != owner {
+            continue;
+        }
+        let BuildingEffect::Aura {
+            attack: aura_attack,
+            defense: aura_defense,
+            radius,
+        } = levels.stats(*level).effect()
+        else {
+            continue;
+        };
+        let building_pos = IVec2::new((index / size) as i32, (index % size) as i32);
+        if distance(building_pos, pos) > radius {
+            continue;
+        }
+        attack = attack.saturating_add(aura_attack);
+        defense = defense.saturating_add(aura_defense);
+    }
+    (attack, defense)
+}
+
+/// Credits an enemy kill to the attacker's owner (for the Soul Collector).
+fn credit_kill(ctx: &mut ActionCtx, killer: Id, victim: Id) {
+    if killer == victim {
+        return;
+    }
+    if let Some(player) = ctx.players.0.iter_mut().find(|p| p.id == killer) {
+        player.kills_this_round = player.kills_this_round.saturating_add(1);
+    }
 }
 
 fn read_attacker(ctx: &ActionCtx, entity: Entity) -> Option<AttackerSnapshot> {

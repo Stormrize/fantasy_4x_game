@@ -10,5 +10,6 @@ mod move_entity_tests;
 mod router_tests;
 mod spawn_unit_tests;
 mod support;
+mod unlock_tests;
 mod update_world_tests;
 mod upgrade_entity_tests;

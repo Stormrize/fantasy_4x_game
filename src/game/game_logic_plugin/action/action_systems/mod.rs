@@ -9,13 +9,13 @@ pub mod gather_entity;
 pub mod info;
 pub mod move_entity;
 pub mod spawn_unit;
+pub mod unlock;
 pub mod update_world;
 pub mod upgrade_entity;
 
-use crate::game::events::action_messages::{Action, Clear};
-use crate::game::events::render_action_messages::{
-    RenderAttackEntity, RenderBuildEntity, RenderGatherEntity, RenderMoveEntity,
-};
+#[cfg(test)]
+mod tests;
+
 use crate::game::game_logic_plugin::action::action_systems::affect::apply_attack;
 use crate::game::game_logic_plugin::action::action_systems::build_entity::build_entity;
 use crate::game::game_logic_plugin::action::action_systems::delete::delete_entity;
@@ -27,15 +27,24 @@ use crate::game::game_logic_plugin::action::action_systems::gather_entity::gathe
 use crate::game::game_logic_plugin::action::action_systems::info::info_entity;
 use crate::game::game_logic_plugin::action::action_systems::move_entity::move_entity;
 use crate::game::game_logic_plugin::action::action_systems::spawn_unit::spawn_unit;
+use crate::game::game_logic_plugin::action::action_systems::unlock::unlock_target;
 use crate::game::game_logic_plugin::action::action_systems::update_world::update_world;
 use crate::game::game_logic_plugin::action::action_systems::upgrade_entity::upgrade_entity;
 use crate::game::game_logic_plugin::action::rules::move_rules::MovementCostGrid;
+use crate::world::events::action_messages::{Action, Clear};
+use crate::world::events::render_action_messages::{
+    RenderAttackEntity, RenderBuildEntity, RenderGatherEntity, RenderMoveEntity,
+};
 
 use crate::world::components::{Id, PlayerRace};
 use crate::world::game_configs::{GameLogicConfig, Players};
+use crate::world::game_resources::boss_map::BossMap;
 use crate::world::game_resources::building_map::BuildingMap;
+use crate::world::game_resources::data::boss::BossType;
 use crate::world::game_resources::data::buffs_and_debuffs::{Buffs, Debuffs};
-use crate::world::game_resources::data::building::{BuildingLevel, BuildingType, Levels};
+use crate::world::game_resources::data::building::{
+    BuildingLevel, BuildingType, Fortified, Levels,
+};
 use crate::world::game_resources::data::unit::{
     CombatBasicStats, CurrentHp, FieldOfView, HelperBasicStats, LevelAbilities, LevelCost,
     MovementPoints, MovementPointsMax, UnitLevel, UnitType,
@@ -49,7 +58,6 @@ use crate::world::ui_and_graphic_resources::in_game_ui::glossary_state::Glossary
 use crate::world::ui_and_graphic_resources::in_game_ui::hud_ui_state::HudUiState;
 use bevy::ecs::query::With;
 use bevy::ecs::system::SystemParam;
-use bevy::math::IVec2;
 use bevy::prelude::{Commands, Entity, MessageReader, MessageWriter, Query, Res, ResMut};
 
 /// Everything action handlers may touch, bundled into one `SystemParam`.
@@ -64,6 +72,7 @@ pub struct ActionCtx<'w, 's> {
     pub config: Res<'w, GameLogicConfig>,
     pub terrain: Res<'w, TerrainMap>,
     pub cost_grid: Res<'w, MovementCostGrid>,
+    pub bosses_map: Res<'w, BossMap>,
     // mutable resources
     pub turn_manager: ResMut<'w, TurnManager>,
     pub players: ResMut<'w, Players>,
@@ -76,6 +85,7 @@ pub struct ActionCtx<'w, 's> {
     pub hud_ui_state: ResMut<'w, HudUiState>,
     // queries
     pub all_units: Query<'w, 's, &'static Id, With<UnitType>>,
+    pub boss_meta: Query<'w, 's, (&'static PlayerRace, &'static BossType)>,
     pub helpers: Query<
         'w,
         's,
@@ -106,6 +116,8 @@ pub struct ActionCtx<'w, 's> {
             &'static Levels,
         ),
     >,
+    /// Buildings already strengthened by Fortification.
+    pub fortified: Query<'w, 's, &'static Fortified>,
     /// Combat units with every characteristic the attack/effect systems touch.
     /// `UnitLevel` and `LevelAbilities` are mutable: level upgrades and ability
     /// cooldowns both change them at runtime. `LevelAbilities` itself keeps the
@@ -139,12 +151,6 @@ pub struct ActionCtx<'w, 's> {
     pub clear: MessageWriter<'w, Clear>,
 }
 
-/// Converts a position to map coordinates, `None` if it is outside the map.
-pub fn tile(pos: IVec2, size: usize) -> Option<(usize, usize)> {
-    let inside = pos.x >= 0 && pos.y >= 0 && (pos.x as usize) < size && (pos.y as usize) < size;
-    inside.then_some((pos.x as usize, pos.y as usize))
-}
-
 /// Reads every `Action` once, in the order they were sent, and dispatches it.
 pub fn action_router(mut actions: MessageReader<Action>, mut ctx: ActionCtx) {
     for action in actions.read().copied() {
@@ -155,14 +161,16 @@ pub fn action_router(mut actions: MessageReader<Action>, mut ctx: ActionCtx) {
             } => move_entity(&mut ctx, unit_pos, target_pos),
             Action::Gather { resource_pos } => gather_entity(&mut ctx, resource_pos),
             Action::Build {
-                entity_pos,
+                builder_pos,
+                building_pos,
                 building_type,
-            } => build_entity(&mut ctx, entity_pos, building_type),
+            } => build_entity(&mut ctx, builder_pos, building_pos, building_type),
             Action::Upgrade { entity_pos, layer } => upgrade_entity(&mut ctx, entity_pos, layer),
             Action::SpawnUnit {
                 city_pos,
                 unit_type,
             } => spawn_unit(&mut ctx, city_pos, unit_type),
+            Action::Unlock { target } => unlock_target(&mut ctx, target),
             Action::RevealMap {
                 center,
                 reveal_source,

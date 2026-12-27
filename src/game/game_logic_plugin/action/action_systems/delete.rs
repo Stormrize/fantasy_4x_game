@@ -1,9 +1,10 @@
 use bevy::math::IVec2;
 
-use crate::game::game_logic_plugin::action::action_systems::{ActionCtx, tile};
-use crate::game::game_logic_plugin::components::TileLayer;
+use crate::game::game_logic_plugin::action::action_systems::ActionCtx;
 use crate::world::components::GameMode;
+use crate::world::components::TileLayer;
 use crate::world::game_resources::data::building::BuildingType;
+use crate::world::grid::tile;
 
 /// deletes a building or a unit of the current player.
 pub fn delete_entity(ctx: &mut ActionCtx, pos: IVec2, layer: TileLayer) {

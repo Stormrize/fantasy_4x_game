@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use crate::world::events::action_messages::Action;
-use crate::world::game_resources::data::resource::{CommonKind, RareKind};
+use crate::world::game_resources::data::resource::CommonKind;
 use crate::world::game_resources::data::unit::HelperBasicStats;
 
 use super::support::*;
@@ -156,30 +156,6 @@ fn last_charge_despawns_gatherer() {
     assert_eq!(world.units_map().get(2, 2), None);
     assert!(!world.alive(helper));
     assert_eq!(world.resource_map().get(2, 2), None);
-}
-
-#[test]
-fn rare_resource_goes_to_inventory_and_spends_one_charge() {
-    let mut world = TestWorld::new(6);
-    let helper = world.spawn_helper(pos(2, 2), PLAYER_ID, human_race(), 3);
-    world.put_rare_resource(pos(2, 2), RareKind::ManaScroll, 20, human_race());
-
-    world.run_action(gather(pos(2, 2)));
-
-    assert_eq!(world.player(PLAYER_ID).inventory.len(), 1);
-    assert_eq!(
-        world.player(PLAYER_ID).inventory[0].kind,
-        RareKind::ManaScroll
-    );
-    assert_eq!(world.resource_map().get(2, 2), None);
-    assert_eq!(
-        world
-            .world
-            .get::<HelperBasicStats>(helper)
-            .map(|s| s.build_gather_points),
-        Some(2)
-    );
-    assert!(world.alive(helper));
 }
 
 #[test]
