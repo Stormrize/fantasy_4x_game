@@ -366,6 +366,8 @@ impl BuildingType {
 
     /// Science needed to unlock this building. Cities and economy buildings
     /// cost `0` and are available from the start; tree buildings cost science.
+    /// Roots (20) -> second tier (40) -> third tier (80) pace the tree so that
+    /// the first roots appear after the opening expansion turns.
     pub fn unlock_science(&self) -> Science {
         use BuildingType::*;
         match self {
@@ -373,28 +375,10 @@ impl BuildingType {
             Capital | CapturedCity | BarbarianCity | House | MediumBuilding | LargeBuilding
             | ResearchCenter => 0,
             // Eye and Will
-            Watchtower => 8,
-            Beacon => 14,
-            DarkIdol => 24,
-            ProtectionTotem => 14,
-            Ward => 24,
-            // Paths
-            Road => 6,
-            Bridge => 12,
-            TeleportGate => 26,
-            Fortification => 12,
-            Wall => 22,
-            // War
-            FieldCamp => 10,
-            Mine => 16,
-            RallyPoint => 16,
-            Forge => 26,
-            // Support
-            ManaSource => 10,
-            ManaAccumulator => 16,
-            SoulCollector => 26,
-            Infirmary => 16,
-            ManaShield => 26,
+            Watchtower | Road | FieldCamp | ManaSource => 20,
+            Beacon | ProtectionTotem | Bridge | Fortification | Mine | RallyPoint
+            | ManaAccumulator | Infirmary => 40,
+            DarkIdol | Ward | TeleportGate | Wall | Forge | SoulCollector | ManaShield => 80,
         }
     }
 
@@ -692,18 +676,18 @@ pub struct Building {
 pub const CAPITAL: BuildingData = BuildingData {
     building_type: BuildingType::Capital,
     levels: Levels([
-        level(1, 2, 400, 100, 10, 10, 2, 50, 0, 5, 0),
-        level(2, 3, 650, 250, 25, 25, 4, 80, 0, 10, 0),
-        level(3, 4, 1000, 450, 40, 25, 8, 115, 0, 20, 0),
+        level(1, 2, 400, 100, 10, 10, 0, 50, 0, 5, 0),
+        level(2, 3, 650, 250, 25, 25, 0, 80, 0, 10, 0),
+        level(3, 4, 1000, 450, 40, 25, 0, 115, 0, 20, 0),
     ]),
 };
 
 pub const CAPTURED_CITY: BuildingData = BuildingData {
     building_type: BuildingType::CapturedCity,
     levels: Levels([
-        level(1, 2, 250, 50, 4, 2, 1, 35, 0, 2, 0),
-        level(2, 3, 450, 140, 10, 6, 3, 60, 0, 5, 0),
-        level(3, 4, 700, 260, 20, 12, 5, 90, 0, 10, 0),
+        level(1, 2, 250, 50, 4, 2, 0, 35, 0, 2, 0),
+        level(2, 3, 450, 140, 10, 6, 0, 60, 0, 5, 0),
+        level(3, 4, 700, 260, 20, 12, 0, 90, 0, 10, 0),
     ]),
 };
 
@@ -750,9 +734,9 @@ pub const LARGE_BUILDING: BuildingData = BuildingData {
 pub const RESEARCH_CENTER: BuildingData = BuildingData {
     building_type: BuildingType::ResearchCenter,
     levels: Levels([
-        level(0, 0, 100, 20, 0, 0, 5, 30, 4, 0, 0),
-        level(0, 0, 220, 60, 0, 0, 14, 60, 8, 0, 0),
-        level(0, 0, 400, 120, 0, 0, 30, 105, 14, 0, 0),
+        level(0, 0, 100, 20, 0, 0, 3, 40, 3, 0, 0),
+        level(0, 0, 220, 60, 0, 0, 6, 45, 5, 0, 0),
+        level(0, 0, 400, 120, 0, 0, 10, 80, 8, 0, 0),
     ]),
 };
 
@@ -1088,8 +1072,8 @@ pub const FIELD_CAMP: BuildingData = BuildingData {
             0,
             0,
             0,
-            35,
-            2,
+            15,
+            1,
             0,
             0,
             BuildingEffect::FieldCamp,
@@ -1248,8 +1232,8 @@ pub const MANA_SOURCE: BuildingData = BuildingData {
             0,
             0,
             0,
-            30,
-            2,
+            15,
+            1,
             0,
             0,
             BuildingEffect::MaxMana { amount: 20 },
@@ -1566,6 +1550,74 @@ mod tests {
             ROAD.levels.stats(BuildingLevel::Standard).effect(),
             BuildingEffect::Road { movement_bonus: 1 }
         );
+    }
+
+    #[test]
+    fn tree_unlock_science_is_tiered() {
+        for root in [
+            BuildingType::Watchtower,
+            BuildingType::Road,
+            BuildingType::FieldCamp,
+            BuildingType::ManaSource,
+        ] {
+            assert_eq!(root.unlock_science(), 20, "root {root:?}");
+        }
+        for second in [
+            BuildingType::Beacon,
+            BuildingType::ProtectionTotem,
+            BuildingType::Bridge,
+            BuildingType::Fortification,
+            BuildingType::Mine,
+            BuildingType::RallyPoint,
+            BuildingType::ManaAccumulator,
+            BuildingType::Infirmary,
+        ] {
+            assert_eq!(second.unlock_science(), 40, "second tier {second:?}");
+        }
+        for third in [
+            BuildingType::DarkIdol,
+            BuildingType::Ward,
+            BuildingType::TeleportGate,
+            BuildingType::Wall,
+            BuildingType::Forge,
+            BuildingType::SoulCollector,
+            BuildingType::ManaShield,
+        ] {
+            assert_eq!(third.unlock_science(), 80, "third tier {third:?}");
+        }
+    }
+
+    #[test]
+    fn only_research_center_generates_science() {
+        for building in BuildingType::ALL {
+            let data = BuildingData::from_type(building).expect("building data");
+            for level in BuildingLevel::ALL {
+                let science = data.stats(level).science();
+                if building == BuildingType::ResearchCenter {
+                    assert!(science > 0, "{building:?} {level:?}");
+                } else {
+                    assert_eq!(science, 0, "{building:?} {level:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn root_build_costs_stay_low() {
+        for root in [
+            BuildingType::Watchtower,
+            BuildingType::Road,
+            BuildingType::FieldCamp,
+            BuildingType::ManaSource,
+        ] {
+            assert!(
+                (BuildingData::from_type(root)
+                    .expect("root data")
+                    .build_cost())
+                    <= 15,
+                "root {root:?} must be affordable early"
+            );
+        }
     }
 
     #[test]

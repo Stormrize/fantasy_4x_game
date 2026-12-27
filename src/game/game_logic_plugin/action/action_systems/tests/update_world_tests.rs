@@ -200,13 +200,41 @@ fn collects_building_income_and_mana_regeneration() {
     world.run_action(update_world());
 
     let player = world.player(PLAYER_ID);
-    // Capital Standard: 10 gold, 10 food, 2 science, 0 maintenance.
+    // Capital Standard: 10 gold, 10 food, 0 science, 0 maintenance.
     assert_eq!(player.gold, 10);
     assert_eq!(player.food, 10);
-    assert_eq!(player.science, 2);
+    assert_eq!(player.science, 0);
     // Base mana regen 10, capped at max 40.
     assert_eq!(player.current_mana, 10);
     assert_eq!(player.maximum_mana, 40);
+}
+
+#[test]
+fn research_center_is_the_only_science_income() {
+    let mut world = TestWorld::new(6);
+    world.spawn_building(
+        pos(1, 1),
+        PLAYER_ID,
+        human_race(),
+        BuildingType::Capital,
+        BuildingLevel::Standard,
+    );
+    world.spawn_building(
+        pos(2, 2),
+        PLAYER_ID,
+        human_race(),
+        BuildingType::ResearchCenter,
+        BuildingLevel::Standard,
+    );
+    reset_economy(&mut world, PLAYER_ID);
+
+    world.run_action(update_world());
+
+    let player = world.player(PLAYER_ID);
+    // Capital gives no science; Research Center Standard gives 3.
+    assert_eq!(player.science, 3);
+    // 10 gold from capital minus 3 maintenance of the Research Center.
+    assert_eq!(player.gold, 7);
 }
 
 #[test]
