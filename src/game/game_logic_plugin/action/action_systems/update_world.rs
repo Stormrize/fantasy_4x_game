@@ -21,6 +21,7 @@ use crate::world::components::{Food, GameMode, Gold, Id, PlayerType, Science};
 use crate::world::game_configs::{GameLogicConfig, Player};
 use crate::world::game_resources::data::buffs_and_debuffs::{Buff, Debuff};
 use crate::world::game_resources::data::building::BuildingEffect;
+use crate::world::game_resources::data::unit::HELPER_FOOD_UPKEEP;
 
 /// Round upkeep for every player.
 pub fn update_world(ctx: &mut ActionCtx) {
@@ -247,19 +248,24 @@ fn collect_income(ctx: &mut ActionCtx) {
     }
 }
 
-/// Food upkeep of the player's combat units for the round, grouped by owner.
+/// Food upkeep of the player's combat units and builders for the round, grouped by owner.
 fn unit_food_upkeep(ctx: &mut ActionCtx) -> Vec<(Id, u32)> {
     let mut totals: Vec<(Id, u32)> = Vec::new();
+    let mut add = |id: Id, food: u32| {
+        if let Some((_, total)) = totals.iter_mut().find(|(owner, _)| *owner == id) {
+            *total = total.saturating_add(food);
+        } else {
+            totals.push((id, food));
+        }
+    };
     for (_, id, level, _, _, _, _, _, level_cost) in ctx.combat_units.iter_mut() {
         let Some(cost) = level_cost.level_cost(*level) else {
             continue;
         };
-        let maintenance = u32::from(cost.maintenance);
-        if let Some((_, total)) = totals.iter_mut().find(|(owner, _)| *owner == *id) {
-            *total = total.saturating_add(maintenance);
-        } else {
-            totals.push((*id, maintenance));
-        }
+        add(*id, u32::from(cost.maintenance));
+    }
+    for (id, _, _) in ctx.helpers.iter_mut() {
+        add(*id, u32::from(HELPER_FOOD_UPKEEP));
     }
     totals
 }

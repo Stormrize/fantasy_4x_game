@@ -2,7 +2,7 @@ use bevy::prelude::{Asset, Bundle, Component, TypePath};
 use serde::Deserialize;
 use smol_str::SmolStr;
 
-use crate::world::components::{Cost, Gold, Id, Mana, PlayerRace, Science};
+use crate::world::components::{Cost, Food, Gold, Id, Mana, PlayerRace, Science};
 use crate::world::game_resources::data::buffs_and_debuffs::{Buffs, Debuffs};
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -191,6 +191,9 @@ pub struct HelperData {
     pub field_of_view: FieldOfView,
     pub unit_cost: UnitCost,
 }
+
+/// Food upkeep of a builder per round.
+pub const HELPER_FOOD_UPKEEP: Food = 5;
 
 pub const HELPER: HelperData = HelperData {
     unit_type: UnitType::Helper,

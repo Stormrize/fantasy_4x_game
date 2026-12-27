@@ -286,6 +286,22 @@ fn unit_upkeep_clamps_food_at_zero() {
 }
 
 #[test]
+fn helper_upkeep_is_paid_from_food() {
+    let mut world = TestWorld::new(6);
+    world.spawn_helper(pos(2, 2), PLAYER_ID, human_race(), 3);
+    world.with_player_mut(PLAYER_ID, |p| {
+        p.gold = 0;
+        p.food = 10;
+        p.science = 0;
+        p.current_mana = 0;
+    });
+
+    world.run_action(update_world());
+
+    assert_eq!(world.player(PLAYER_ID).food, 5);
+}
+
+#[test]
 fn maintenance_subtracts_gold_but_never_goes_negative() {
     let mut world = TestWorld::new(6);
     world.spawn_building(

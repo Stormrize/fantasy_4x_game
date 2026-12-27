@@ -3,6 +3,27 @@
 Короткий дневник изменений. Новые записи добавляются сверху.
 Формат: дата, задача, что изменено, затронутые файлы, тесты, примечания.
 
+## 2026-12-27 - Обслуживание строителей едой
+
+**Задача:** добавить списание еды за строителей (5 еды/ход), чтобы еда
+учитывала всех юнитов.
+
+**Сделано:**
+
+- Добавлена константа `HELPER_FOOD_UPKEEP: Food = 5` в
+  `src/world/game_resources/data/unit.rs`.
+- `unit_food_upkeep` в `update_world.rs` теперь суммирует обслуживание
+  боевых юнитов и строителей (5 еды за каждого строителя).
+- В карточке строителя добавлена строка обслуживания `5f`.
+- Тест `helper_upkeep_is_paid_from_food`; техплан обновлён.
+
+**Файлы:** `src/world/game_resources/data/unit.rs`,
+`src/game/game_logic_plugin/action/action_systems/update_world.rs`,
+`src/game/game_logic_plugin/action/action_systems/tests/update_world_tests.rs`,
+`src/ui/in_game_ui/sidebar/detail/unit.rs`, `design/implementation_plan.md`.
+
+**Тесты:** `cargo test --quiet` — 247 passed, 0 failed.
+
 ## 2026-12-27 - Реализация раннего баланса по техплану
 
 **Задача:** реализовать `design/implementation_plan.md` по пунктам с отдельными

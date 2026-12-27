@@ -31,7 +31,8 @@
 
 - В `update_world::collect_income` (`src/game/game_logic_plugin/action/action_systems/update_world.rs`)
   добавить расчёт `food_upkeep` = сумма `level_economy.level_cost(unit.level).maintenance`
-  по всем **боевым** юнитам игрока (строители — 0). Вычитать из `player.food`
+  по всем **боевым** юнитам игрока плюс 5 еды за каждого **строителя**
+  (`HELPER_FOOD_UPKEEP` в `data/unit.rs`). Вычитать из `player.food`
   через `saturating_sub`.
 - Числа `maintenance` у юнитов оставить как есть (L1 3–6, L2 8–13, L3 18–26):
   столица L1 даёт 10 еды/ход, т. е. покрывает 1–2 юнита L1; `MediumBuilding`

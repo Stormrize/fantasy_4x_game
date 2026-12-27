@@ -4,7 +4,7 @@ use bevy::prelude::*;
 
 use crate::world::components::PlayerRace;
 use crate::world::game_configs::UiConfig;
-use crate::world::game_resources::data::unit::{HELPER, UnitType};
+use crate::world::game_resources::data::unit::{HELPER, HELPER_FOOD_UPKEEP, UnitType};
 use crate::world::ui_and_graphic_resources::in_game_ui::glossary_state::GlossaryNode;
 use crate::world::ui_and_graphic_resources::localization::Language;
 
@@ -101,6 +101,15 @@ pub fn spawn(
             language,
             "stat_cost",
             format!("{}g", helper.unit_cost.0),
+            accent,
+        );
+        widgets::spawn_stat(
+            commands,
+            parent,
+            ui,
+            language,
+            "maintenance",
+            format!("{}f", HELPER_FOOD_UPKEEP),
             accent,
         );
         return;
