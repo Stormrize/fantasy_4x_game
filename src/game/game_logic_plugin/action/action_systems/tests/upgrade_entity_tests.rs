@@ -25,7 +25,7 @@ fn upgrades_own_building_and_pays_cost() {
         BuildingType::House,
         BuildingLevel::Standard,
     );
-    let cost = HOUSE.stats(BuildingLevel::Standard).upgrade_cost();
+    let cost = HOUSE.stats(BuildingLevel::Advanced).upgrade_cost();
     let gold_before = world.player(PLAYER_ID).gold;
 
     world.run_action(upgrade(pos(2, 2), TileLayer::Building));

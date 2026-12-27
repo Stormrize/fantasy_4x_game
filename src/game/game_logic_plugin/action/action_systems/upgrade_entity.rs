@@ -38,7 +38,9 @@ fn upgrade_building(ctx: &mut ActionCtx, x: usize, y: usize) {
     let Some(next) = level.next() else {
         return;
     };
-    let cost = levels.stats(*level).upgrade_cost();
+    let Some(cost) = levels.next_upgrade_cost(*level) else {
+        return;
+    };
 
     let Some(player) = ctx.players.0.iter_mut().find(|p| p.id == *id) else {
         return;

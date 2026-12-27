@@ -495,6 +495,12 @@ impl Levels {
     pub fn available_levels(&self, upgradable: bool) -> &[BuildingLevelStats] {
         if upgradable { &self.0 } else { &self.0[..1] }
     }
+
+    /// Gold needed to move from `level` to the next level (the next level's
+    /// `new_level_cost`), or `None` when the building is already at max level.
+    pub fn next_upgrade_cost(&self, level: BuildingLevel) -> Option<Gold> {
+        level.next().map(|next| self.stats(next).upgrade_cost())
+    }
 }
 
 #[derive(Bundle, Deserialize, Debug, Clone)]
@@ -677,8 +683,8 @@ pub const CAPITAL: BuildingData = BuildingData {
     building_type: BuildingType::Capital,
     levels: Levels([
         level(1, 2, 400, 100, 10, 10, 0, 50, 0, 5, 0),
-        level(2, 3, 650, 250, 25, 25, 0, 80, 0, 10, 0),
-        level(3, 4, 1000, 450, 40, 25, 0, 115, 0, 20, 0),
+        level(2, 3, 650, 250, 20, 12, 0, 75, 0, 10, 0),
+        level(3, 4, 1000, 450, 32, 15, 0, 120, 0, 20, 0),
     ]),
 };
 
@@ -704,9 +710,9 @@ pub const BARBARIAN_CITY: BuildingData = BuildingData {
 pub const HOUSE: BuildingData = BuildingData {
     building_type: BuildingType::House,
     levels: Levels([
-        level(0, 0, 80, 10, 0, 0, 0, 10, 1, 5, 0),
-        level(0, 0, 160, 30, 0, 0, 0, 25, 2, 12, 0),
-        level(0, 0, 300, 60, 0, 0, 0, 50, 4, 20, 0),
+        level(0, 0, 80, 10, 0, 0, 0, 10, 0, 5, 0),
+        level(0, 0, 160, 30, 0, 0, 0, 25, 0, 12, 0),
+        level(0, 0, 300, 60, 0, 0, 0, 50, 0, 20, 0),
     ]),
 };
 
@@ -714,9 +720,9 @@ pub const HOUSE: BuildingData = BuildingData {
 pub const MEDIUM_BUILDING: BuildingData = BuildingData {
     building_type: BuildingType::MediumBuilding,
     levels: Levels([
-        level(0, 0, 120, 25, 5, 20, 0, 20, 2, 0, 0),
-        level(0, 0, 250, 70, 8, 30, 0, 40, 4, 0, 0),
-        level(0, 0, 450, 140, 314, 50, 0, 75, 7, 0, 0),
+        level(0, 0, 120, 25, 5, 15, 0, 20, 2, 0, 0),
+        level(0, 0, 250, 70, 10, 25, 0, 20, 4, 0, 0),
+        level(0, 0, 450, 140, 16, 40, 0, 40, 6, 0, 0),
     ]),
 };
 
@@ -724,9 +730,9 @@ pub const MEDIUM_BUILDING: BuildingData = BuildingData {
 pub const LARGE_BUILDING: BuildingData = BuildingData {
     building_type: BuildingType::LargeBuilding,
     levels: Levels([
-        level(0, 0, 200, 40, 10, 0, 0, 35, 4, 0, 0),
-        level(0, 0, 400, 100, 24, 0, 0, 65, 8, 0, 0),
-        level(0, 0, 700, 180, 50, 0, 0, 115, 14, 0, 0),
+        level(0, 0, 200, 40, 10, 0, 0, 40, 4, 0, 0),
+        level(0, 0, 400, 100, 18, 0, 0, 40, 7, 0, 0),
+        level(0, 0, 700, 180, 28, 0, 0, 70, 11, 0, 0),
     ]),
 };
 
@@ -1550,6 +1556,33 @@ mod tests {
             ROAD.levels.stats(BuildingLevel::Standard).effect(),
             BuildingEffect::Road { movement_bonus: 1 }
         );
+    }
+
+    #[test]
+    fn medium_building_level_three_gold_is_sane() {
+        assert_eq!(MEDIUM_BUILDING.stats(BuildingLevel::Complex).gold(), 16);
+        for building in ECONOMY_BUILDINGS {
+            let data = BuildingData::from_type(building).expect("economy building data");
+            for level in BuildingLevel::ALL {
+                assert!(
+                    data.stats(level).gold() <= 30,
+                    "{building:?} {level:?} gold yield is too high"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn upgrade_cost_is_the_next_level_cost() {
+        assert_eq!(
+            HOUSE.levels.next_upgrade_cost(BuildingLevel::Standard),
+            Some(25)
+        );
+        assert_eq!(
+            HOUSE.levels.next_upgrade_cost(BuildingLevel::Advanced),
+            Some(50)
+        );
+        assert_eq!(HOUSE.levels.next_upgrade_cost(BuildingLevel::Complex), None);
     }
 
     #[test]

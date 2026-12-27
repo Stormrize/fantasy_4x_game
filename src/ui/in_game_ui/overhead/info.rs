@@ -130,7 +130,7 @@ impl<'w, 's> InfoContext<'w, 's> {
                     return None;
                 }
                 level.next()?;
-                Some(levels.stats(*level).upgrade_cost())
+                levels.next_upgrade_cost(*level)
             }
             TileLayer::Resource | TileLayer::Terrain | TileLayer::Fog => None,
         }
@@ -226,7 +226,10 @@ impl<'w, 's> InfoContext<'w, 's> {
             ),
             (
                 self.label(language, "stat_new_level_cost"),
-                stats.upgrade_cost().to_string(),
+                levels
+                    .next_upgrade_cost(*level)
+                    .map(|cost| cost.to_string())
+                    .unwrap_or_else(|| "-".to_string()),
             ),
             (
                 self.label(language, "maintenance"),

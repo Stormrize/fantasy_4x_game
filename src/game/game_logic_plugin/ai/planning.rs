@@ -708,7 +708,7 @@ fn upgrade_cost(building: &OwnBuilding) -> Option<Gold> {
         return None;
     }
     building.level.next()?;
-    Some(data.stats(building.level).upgrade_cost())
+    data.levels.next_upgrade_cost(building.level)
 }
 
 /// (upgrade cost, income gain value under the current needs)
@@ -725,7 +725,7 @@ fn upgrade_value(building: &OwnBuilding, needs: &Needs) -> Option<(Gold, f32)> {
         + (next.food() as f32 - current.food() as f32) * needs.food
         + (next.science() as f32 - current.science() as f32) * needs.science;
 
-    Some((current.upgrade_cost(), delta.max(0.0)))
+    Some((data.levels.next_upgrade_cost(building.level)?, delta.max(0.0)))
 }
 
 /// Which combat unit to hire next to keep the army balanced.
