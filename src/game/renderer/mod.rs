@@ -150,7 +150,7 @@ fn despawn(
         despawn_terrain_meshes(&mut commands, &mut meshes, terrain_meshes);
     }
     for (_, resource_meshes) in &mut rendered.resources.drain() {
-        despawn_resource_meshes(&mut commands, &mut meshes, resource_meshes);
+        despawn_resource_meshes(&mut commands, resource_meshes);
     }
     for (_, buildings) in &mut rendered.buildings.drain() {
         despawn_buildings_meshes(&mut commands, buildings);
@@ -205,10 +205,9 @@ fn refresh_visible_chunks(
 
         if resources_changed {
             if let Some(old) = rendered.resources.remove(&coord) {
-                despawn_resource_meshes(&mut commands, &mut meshes, old);
+                despawn_resource_meshes(&mut commands, old);
             }
-            let spawned =
-                spawn_resource_meshes(&mut commands, &config, &mut meshes, coord, &memory);
+            let spawned = spawn_resource_meshes(&mut commands, &config, coord, &memory);
             rendered.resources.insert(coord, spawned);
         }
 

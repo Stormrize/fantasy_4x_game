@@ -1,6 +1,5 @@
-use bevy::prelude::{
-    Assets, Commands, Cuboid, Entity, Handle, IVec2, Mesh, Mesh3d, MeshMaterial3d, Transform,
-};
+use bevy::math::Vec3;
+use bevy::prelude::{Commands, Entity, Handle, IVec2, Transform, WorldAsset, WorldAssetRoot};
 
 use crate::game::renderer::fog_memory::FogMemory;
 use crate::world::game_configs::RenderConfig;
@@ -8,7 +7,7 @@ use crate::world::hex;
 
 pub struct SpawnedResourceMeshes {
     pub entities: Vec<Entity>,
-    pub mesh_handles: Vec<Handle<Mesh>>,
+    pub mesh_handles: Vec<Handle<WorldAsset>>,
 }
 
 /// Spawns resources for every explored tile of a chunk, using remembered data
@@ -16,7 +15,6 @@ pub struct SpawnedResourceMeshes {
 pub fn spawn_resource_meshes(
     commands: &mut Commands,
     config: &RenderConfig,
-    meshes: &mut Assets<Mesh>,
     coord: IVec2,
     memory: &FogMemory,
 ) -> SpawnedResourceMeshes {
@@ -38,46 +36,33 @@ pub fn spawn_resource_meshes(
             let Some(tile) = memory.get(row as usize, col as usize) else {
                 continue;
             };
-            let Some(resource) = &tile.resource else {
+            let Some(kind) = tile.resource else {
                 continue;
             };
 
-            let Some(race_assets) = config.assets_registry.get(&resource.race) else {
+            let Some(handle) = config.resource_assets.get(&kind).cloned() else {
                 continue;
             };
-
-            let handle = race_assets.get_resource(resource.index);
-
-            let mesh_handle = meshes.add(Cuboid::new(0.3, 0.3, 0.3));
 
             let center = hex::tile_center(row, col, tile_size);
 
+            // Models follow the buildings' base-at-zero convention.
+            let transform = Transform::from_xyz(center.x, 0.0, center.y)
+                .with_scale(Vec3::splat(kind.model_scale()));
             let entity = commands
-                .spawn((
-                    Transform::from_xyz(center.x, 0.2, center.y),
-                    Mesh3d(mesh_handle.clone()),
-                    MeshMaterial3d(handle.clone()),
-                ))
+                .spawn((transform, WorldAssetRoot(handle.clone())))
                 .id();
 
             spawned.entities.push(entity);
-            spawned.mesh_handles.push(mesh_handle);
+            spawned.mesh_handles.push(handle);
         }
     }
 
     spawned
 }
 
-pub fn despawn_resource_meshes(
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    spawned: SpawnedResourceMeshes,
-) {
+pub fn despawn_resource_meshes(commands: &mut Commands, spawned: SpawnedResourceMeshes) {
     for entity in spawned.entities {
         commands.entity(entity).despawn();
-    }
-
-    for mesh_handle in spawned.mesh_handles {
-        meshes.remove(mesh_handle.id());
     }
 }

@@ -6,6 +6,7 @@ use crate::world::game_resources::WorldMaps;
 use crate::world::game_resources::data::biome::BiomeType;
 use crate::world::game_resources::data::boss::BossType;
 use crate::world::game_resources::data::building::BuildingType;
+use crate::world::game_resources::data::resource::CommonKind;
 use crate::world::game_resources::data::unit::UnitType;
 
 /// Render-ready description of one map layer: the owning race and the asset
@@ -39,7 +40,7 @@ pub struct BuildingVisual {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TileMemory {
     pub terrain: Option<LayerVisual>,
-    pub resource: Option<LayerVisual>,
+    pub resource: Option<CommonKind>,
     pub building: Option<BuildingVisual>,
     pub unit: Option<LayerVisual>,
     pub boss: Option<BossType>,
@@ -191,10 +192,7 @@ pub fn update_fog_memory(
             };
 
             if full_visible {
-                tile.resource = world
-                    .resources
-                    .get(row, col)
-                    .map(|resource| LayerVisual::new(&resource.owner_race, resource.kind.index()));
+                tile.resource = world.resources.get(row, col).map(|resource| resource.kind);
 
                 tile.building = world
                     .buildings

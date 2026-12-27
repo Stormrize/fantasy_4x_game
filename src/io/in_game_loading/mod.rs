@@ -13,6 +13,7 @@ use crate::{
 pub mod boss_assets_loader_plugin;
 pub mod building_assets_loader_plugin;
 pub mod game_assets_loader_plugin;
+pub mod resource_assets_loader_plugin;
 
 pub(super) struct InGameAssetLoader;
 

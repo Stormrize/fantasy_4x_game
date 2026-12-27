@@ -9,6 +9,7 @@ use serde::Deserialize;
 
 use crate::io::in_game_loading::boss_assets_loader_plugin::BossAssets;
 use crate::io::in_game_loading::building_assets_loader_plugin::BuildingAssets;
+use crate::io::in_game_loading::resource_assets_loader_plugin::ResourceAssets;
 use crate::io::loading_utils::{all_data_loaded, all_handles_loaded};
 use crate::world::game_configs::{ConfigType, UiConfig};
 use crate::world::game_resources::data::visual_race_data::RaceAssets;
@@ -24,11 +25,6 @@ pub struct RawRaceAssets {
     pub small_biome: String,
     pub medium_biome: String,
     pub large_biome: String,
-
-    //resource
-    pub small_resource: String,
-    pub medium_resource: String,
-    pub large_resource: String,
 
     //race-specific buildings
     pub capital: String,
@@ -89,6 +85,7 @@ fn start_loading_game_assets(
     }
     commands.insert_resource(BuildingAssets::load(&asset_server));
     commands.insert_resource(BossAssets::load(&asset_server));
+    commands.insert_resource(ResourceAssets::load(&asset_server));
 
     println!("started loading game assets");
     commands.insert_resource(RawRacesAssetsData(vec));
@@ -121,38 +118,6 @@ fn load_assets(
                 }),
                 materials.add(StandardMaterial {
                     base_color: parse_color(parse_string(&race_asset.large_biome)),
-                    ..default()
-                }),
-            ],
-
-            resources: [
-                materials.add(StandardMaterial {
-                    base_color: parse_color(parse_string(&race_asset.small_resource)),
-                    ..default()
-                }),
-                materials.add(StandardMaterial {
-                    base_color: parse_color(parse_string(&race_asset.medium_resource)),
-                    ..default()
-                }),
-                materials.add(StandardMaterial {
-                    base_color: parse_color(parse_string(&race_asset.large_resource)),
-                    ..default()
-                }),
-                // todo
-                materials.add(StandardMaterial {
-                    base_color: Color::srgb(0.5, 0.4, 0.0),
-                    ..default()
-                }),
-                materials.add(StandardMaterial {
-                    base_color: Color::srgb(0.0, 0.4, 0.4),
-                    ..default()
-                }),
-                materials.add(StandardMaterial {
-                    base_color: Color::srgb(0.5, 0.0, 0.4),
-                    ..default()
-                }),
-                materials.add(StandardMaterial {
-                    base_color: Color::srgb(0.3, 0.35, 0.7),
                     ..default()
                 }),
             ],
@@ -221,6 +186,7 @@ fn all_game_assets_loaded(
     races_assets_registry: &RacesAssetsRegistry,
     building_assets: &BuildingAssets,
     boss_assets: &BossAssets,
+    resource_assets: &ResourceAssets,
     asset_server: &AssetServer,
 ) -> bool {
     all_handles_loaded(
@@ -229,7 +195,8 @@ fn all_game_assets_loaded(
             .values()
             .flat_map(|race_assets| race_assets.handles())
             .chain(building_assets.handles())
-            .chain(boss_assets.handles()),
+            .chain(boss_assets.handles())
+            .chain(resource_assets.handles()),
         asset_server,
     )
 }
@@ -238,6 +205,7 @@ fn game_assets_ready(
     assets_registry: Res<RacesAssetsRegistry>,
     building_assets: Res<BuildingAssets>,
     boss_assets: Res<BossAssets>,
+    resource_assets: Res<ResourceAssets>,
     asset_server: Res<AssetServer>,
     mut next_state: ResMut<NextState<GameAssetsLoadingState>>,
 ) {
@@ -245,6 +213,7 @@ fn game_assets_ready(
         &assets_registry,
         &building_assets,
         &boss_assets,
+        &resource_assets,
         &asset_server,
     ) {
         println!("Game assets loaded");
@@ -271,6 +240,7 @@ impl Plugin for GameAssetsLoader {
             .init_resource::<RacesAssetsRegistry>()
             .init_resource::<BuildingAssets>()
             .init_resource::<BossAssets>()
+            .init_resource::<ResourceAssets>()
             .add_plugins(RonAssetPlugin::<RawRaceAssets>::new(&["ron"]))
             .add_systems(
                 OnEnter(GameAssetsLoadingState::Loading),
@@ -307,13 +277,6 @@ mod tests {
             let data = ron::from_str::<RawRaceAssets>(&content).unwrap();
 
             for asset in [&data.small_biome, &data.medium_biome, &data.large_biome] {
-                assert!(asset.split(',').count() == 3, "invalid color {asset}");
-            }
-            for asset in [
-                &data.small_resource,
-                &data.medium_resource,
-                &data.large_resource,
-            ] {
                 assert!(asset.split(',').count() == 3, "invalid color {asset}");
             }
             for asset in [

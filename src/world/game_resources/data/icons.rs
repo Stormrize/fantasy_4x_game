@@ -4,6 +4,7 @@ use bevy::platform::collections::HashMap;
 
 use crate::world::game_resources::data::boss::BossType;
 use crate::world::game_resources::data::building::{BuildingBranch, BuildingType};
+use crate::world::game_resources::data::resource::CommonKind;
 use crate::world::game_resources::data::ui_race_data::UiRaceData;
 use crate::world::game_resources::data::unit::UnitType;
 
@@ -18,6 +19,7 @@ pub struct Icons {
     pub buildings: HashMap<BuildingType, Handle<Image>>,
     pub bosses: HashMap<BossType, Handle<Image>>,
     pub branches: HashMap<BuildingBranch, Handle<Image>>,
+    pub resources: HashMap<CommonKind, Handle<Image>>,
 }
 
 impl Icons {
@@ -31,6 +33,11 @@ impl Icons {
 
     pub fn boss_image(&self, boss_type: BossType) -> Option<Handle<Image>> {
         self.bosses.get(&boss_type).cloned()
+    }
+
+    /// Preview icon for a shared common resource.
+    pub fn common_resource_image(&self, kind: CommonKind) -> Option<Handle<Image>> {
+        self.resources.get(&kind).cloned()
     }
 
     /// Icon for a building-tree branch such as `Economy` or `War`.
@@ -58,6 +65,7 @@ impl Icons {
             .chain(self.buildings.values())
             .chain(self.bosses.values())
             .chain(self.branches.values())
+            .chain(self.resources.values())
             .chain(std::iter::once(&self.gather))
             .map(|handle| handle.clone().untyped())
     }

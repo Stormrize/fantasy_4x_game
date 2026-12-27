@@ -3,7 +3,7 @@ use serde::Deserialize;
 
 // regular resources
 
-#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CommonKind {
     Food,    // small biome
     Gold,    // medium biome
@@ -22,6 +22,34 @@ impl CommonKind {
             CommonKind::Food => (4, 8),
             CommonKind::Gold => (4, 8),
             CommonKind::Science => (1, 3),
+        }
+    }
+
+    /// Shared model path for this resource, relative to `assets/`.
+    pub fn model_path(self) -> &'static str {
+        match self {
+            CommonKind::Food => "models/resources/food.glb#Scene0",
+            CommonKind::Gold => "models/resources/gold.glb#Scene0",
+            // Science is depicted as sharp mana crystals.
+            CommonKind::Science => "models/resources/mana.glb#Scene0",
+        }
+    }
+
+    /// Preview icon path, relative to `assets/`.
+    pub fn icon_path(self) -> &'static str {
+        match self {
+            CommonKind::Food => "models/resources/previews/food.png",
+            CommonKind::Gold => "models/resources/previews/gold.png",
+            CommonKind::Science => "models/resources/previews/mana.png",
+        }
+    }
+
+    /// Renderer scale that normalizes the shared model to the tile size.
+    pub fn model_scale(self) -> f32 {
+        match self {
+            CommonKind::Food => 0.10,
+            CommonKind::Gold => 0.07,
+            CommonKind::Science => 0.085,
         }
     }
 }

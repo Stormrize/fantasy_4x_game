@@ -137,7 +137,7 @@ fn unload_distant_chunks(
             despawn_terrain_meshes(commands, meshes, terrain_meshes);
         }
         if let Some(resource_meshes) = rendered.resources.remove(&coord) {
-            despawn_resource_meshes(commands, meshes, resource_meshes);
+            despawn_resource_meshes(commands, resource_meshes);
         }
         if let Some(buildings_meshes) = rendered.buildings.remove(&coord) {
             despawn_buildings_meshes(commands, buildings_meshes);
@@ -200,7 +200,7 @@ fn load_missing_chunks(
 
         let terrain_meshes = spawn_terrain_meshes(commands, config, meshes, coord, memory);
 
-        let resource_meshes = spawn_resource_meshes(commands, config, meshes, coord, memory);
+        let resource_meshes = spawn_resource_meshes(commands, config, coord, memory);
 
         let building_meshes = spawn_buildings_meshes(commands, config, coord, memory);
 

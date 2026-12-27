@@ -8,8 +8,6 @@ use crate::world::game_resources::data::building::BuildingType;
 pub struct RaceAssets {
     pub biomes: [Handle<StandardMaterial>; 3],
 
-    pub resources: [Handle<StandardMaterial>; 7],
-
     /// Race-specific buildings: capital and captured city.
     pub buildings: [Handle<WorldAsset>; 2],
 
@@ -21,16 +19,12 @@ impl RaceAssets {
         self.biomes
             .iter()
             .map(|h| h.clone().untyped())
-            .chain(self.resources.iter().map(|h| h.clone().untyped()))
             .chain(self.buildings.iter().map(|h| h.clone().untyped()))
             .chain(self.units.iter().map(|h| h.clone().untyped()))
     }
 
     pub fn get_biome(&self, index: usize) -> Handle<StandardMaterial> {
         self.biomes[index].clone()
-    }
-    pub fn get_resource(&self, index: usize) -> Handle<StandardMaterial> {
-        self.resources[index].clone()
     }
     /// Per-race model for `building_type` (`Capital` or `CapturedCity`).
     pub fn get_building(&self, building_type: BuildingType) -> Option<Handle<WorldAsset>> {

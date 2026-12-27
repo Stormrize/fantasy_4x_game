@@ -8,6 +8,7 @@ use crate::io::loading_utils::all_handles_loaded;
 use crate::world::game_resources::data::boss::BossType;
 use crate::world::game_resources::data::building::{BuildingBranch, BuildingType};
 use crate::world::game_resources::data::icons::{GATHER_ICON_PATH, Icons};
+use crate::world::game_resources::data::resource::CommonKind;
 use crate::world::game_resources::data::unit::UnitType;
 
 /// Shared icons loaded at startup and later folded into
@@ -44,6 +45,12 @@ fn load_shared_icons(asset_server: &AssetServer) -> Icons {
         if let Some(path) = branch.icon_path() {
             icons.branches.insert(branch, asset_server.load(path));
         }
+    }
+
+    for kind in CommonKind::ALL {
+        icons
+            .resources
+            .insert(kind, asset_server.load(kind.icon_path()));
     }
 
     icons
@@ -115,6 +122,9 @@ mod tests {
             if let Some(path) = branch.icon_path() {
                 assert_asset(path);
             }
+        }
+        for kind in CommonKind::ALL {
+            assert_asset(kind.icon_path());
         }
     }
 }
