@@ -7,6 +7,7 @@ use crate::generation::races_generation::generate_cities::BuildingMapNoBevy;
 use crate::world::components::{Id, PlayerRace};
 use crate::world::game_configs::GenerationConfig;
 use crate::world::game_resources::data::boss::BossType;
+use crate::world::game_resources::data::building::BuildingType;
 use crate::world::game_resources::terrain_map::TerrainMap;
 use crate::world::hex;
 
@@ -17,6 +18,9 @@ impl BossPlacement {
     /// Preferred distance from every building, with a smaller fallback when
     /// the preferred clearance leaves no room.
     pub const BUILDING_CLEARANCE: [u16; 2] = [3, 2];
+    /// Bosses must stay at least this many hexes away from every real capital.
+    /// A map where this cannot be satisfied is rejected and regenerated.
+    pub const CAPITAL_CLEARANCE: u16 = 6;
     /// Bosses never spawn on the outermost ring of the map.
     pub const BORDER_MARGIN: usize = 1;
     /// A boss must have no `None` (void) tile within this hex radius.
@@ -67,6 +71,7 @@ impl BossMapNoBevy {
         }
 
         let building_positions = building_positions(buildings, size);
+        let capitals = capital_positions(buildings, size);
         let desired = BossPlacement::desired_per_race(size);
 
         let players: Vec<(Id, PlayerRace)> = config
@@ -82,6 +87,7 @@ impl BossMapNoBevy {
                 &players,
                 terrain,
                 &building_positions,
+                &capitals,
                 size,
                 desired,
                 clearance,
@@ -146,10 +152,63 @@ fn building_positions(buildings: &BuildingMapNoBevy, size: usize) -> Vec<(i32, i
         .collect()
 }
 
+fn capital_positions(buildings: &BuildingMapNoBevy, size: usize) -> Vec<IVec2> {
+    buildings
+        .buildings
+        .iter()
+        .enumerate()
+        .filter_map(|(index, building)| {
+            let building = building.as_ref()?;
+            (building.building_type == BuildingType::Capital)
+                .then_some(IVec2::new((index / size) as i32, (index % size) as i32))
+        })
+        .collect()
+}
+
+/// Whether the generated boss map satisfies the capital clearance and has the
+/// desired number of bosses for every real race.
+pub fn validate_boss_placement(
+    config: &GenerationConfig,
+    bosses: &BossMapNoBevy,
+    buildings: &BuildingMapNoBevy,
+) -> bool {
+    let size = bosses.size;
+    let capitals = capital_positions(buildings, size);
+    for (index, boss) in bosses.bosses.iter().enumerate() {
+        let Some(_boss) = boss else { continue };
+        let pos = IVec2::new((index / size) as i32, (index % size) as i32);
+        if capitals
+            .iter()
+            .any(|&capital| hex::distance(pos, capital) < BossPlacement::CAPITAL_CLEARANCE)
+        {
+            return false;
+        }
+    }
+
+    let desired = BossPlacement::desired_per_race(size);
+    for (id, _race) in config
+        .players
+        .iter()
+        .filter(|(_, race)| race.0 != "Barbarian")
+    {
+        let count = bosses
+            .bosses
+            .iter()
+            .flatten()
+            .filter(|boss| boss.id == *id)
+            .count();
+        if count < desired {
+            return false;
+        }
+    }
+    true
+}
+
 fn select_globally(
     players: &[(Id, PlayerRace)],
     terrain: &TerrainMap,
     building_positions: &[(i32, i32)],
+    capitals: &[IVec2],
     size: usize,
     desired: usize,
     clearance: u16,
@@ -158,7 +217,8 @@ fn select_globally(
     let pools: Vec<Vec<(usize, usize)>> = players
         .iter()
         .map(|(id, _)| {
-            let mut candidates = candidates_for(*id, terrain, building_positions, size, clearance);
+            let mut candidates =
+                candidates_for(*id, terrain, building_positions, capitals, size, clearance);
             // Shuffle once so equal-score ties are deterministic but seeded.
             candidates.shuffle(rng);
             candidates
@@ -196,6 +256,7 @@ fn candidates_for(
     id: Id,
     terrain: &TerrainMap,
     building_positions: &[(i32, i32)],
+    capitals: &[IVec2],
     size: usize,
     clearance: u16,
 ) -> Vec<(usize, usize)> {
@@ -217,7 +278,10 @@ fn candidates_for(
             let far_from_buildings = building_positions
                 .iter()
                 .all(|&(r, c)| hex::distance(pos, IVec2::new(r, c)) >= clearance);
-            if far_from_buildings {
+            let far_from_capitals = capitals
+                .iter()
+                .all(|&capital| hex::distance(pos, capital) >= BossPlacement::CAPITAL_CLEARANCE);
+            if far_from_buildings && far_from_capitals {
                 candidates.push((row, col));
             }
         }
@@ -398,10 +462,11 @@ mod tests {
         let p1_race = players[1].1.clone();
         let mut terrain = filled_terrain(size, p0_id, &p0_race);
 
-        // Radius-3 territory around player 1's capital: the best valid
-        // building distance is 2, so the fallback clearance is required.
-        let capital_1 = IVec2::new(5, 5);
-        for (row, col) in hex::within_radius(capital_1.x, capital_1.y, 3) {
+        // Radius-8 territory around player 1's capital leaves room for bosses
+        // that are at least 6 hexes away from the capital.
+        let capital_0 = IVec2::new(20, 20);
+        let capital_1 = IVec2::new(10, 10);
+        for (row, col) in hex::within_radius(capital_1.x, capital_1.y, 8) {
             terrain.map[row as usize * size + col as usize] = Some(Biome {
                 biome_type: BiomeType::SmallBiome,
                 id: p1_id,
@@ -410,11 +475,12 @@ mod tests {
         }
 
         let mut buildings = empty_buildings(size);
-        buildings.buildings[15 * size + 15] = Some(GeneratedBuilding {
-            id: p0_id,
-            player_race: p0_race,
-            building_type: BuildingType::Capital,
-        });
+        buildings.buildings[capital_0.x as usize * size + capital_0.y as usize] =
+            Some(GeneratedBuilding {
+                id: p0_id,
+                player_race: p0_race,
+                building_type: BuildingType::Capital,
+            });
         buildings.buildings[capital_1.x as usize * size + capital_1.y as usize] =
             Some(GeneratedBuilding {
                 id: p1_id,
@@ -468,6 +534,12 @@ mod tests {
                 nearest_building >= 2,
                 "boss ({row}, {col}) is only {nearest_building} tiles from a building"
             );
+            for capital in [capital_0, capital_1] {
+                assert!(
+                    hex::distance(pos, capital) >= BossPlacement::CAPITAL_CLEARANCE,
+                    "boss ({row}, {col}) is too close to a capital"
+                );
+            }
 
             let boss = map.bosses[row * size + col]
                 .as_ref()
@@ -488,14 +560,6 @@ mod tests {
             BossPlacement::desired_per_race(size),
             "player 1 territory must host its bosses"
         );
-        for &&(row, col) in &small_territory {
-            let pos = IVec2::new(row as i32, col as i32);
-            assert_eq!(
-                hex::distance(pos, capital_1),
-                2,
-                "fallback clearance 2 must be used for the cramped territory"
-            );
-        }
 
         for boss in map.bosses.iter().flatten() {
             assert!(BossType::ALL.contains(&boss.boss_type));
@@ -587,8 +651,8 @@ mod tests {
                 owner_race: barbarian_race.clone(),
             });
         }
-        let territory_1 = IVec2::new(18, 18);
-        for (row, col) in hex::within_radius(territory_1.x, territory_1.y, 3) {
+        let territory_1 = IVec2::new(15, 15);
+        for (row, col) in hex::within_radius(territory_1.x, territory_1.y, 7) {
             terrain.map[row as usize * size + col as usize] = Some(Biome {
                 biome_type: BiomeType::SmallBiome,
                 id: p1_id,
@@ -597,7 +661,7 @@ mod tests {
         }
 
         let mut buildings = empty_buildings(size);
-        buildings.buildings[14 * size + 14] = Some(GeneratedBuilding {
+        buildings.buildings[4 * size + 14] = Some(GeneratedBuilding {
             id: p0_id,
             player_race: p0_race,
             building_type: BuildingType::Capital,
@@ -677,6 +741,52 @@ mod tests {
             has_clear_surroundings(&terrain, 5, 5, p0_id, size),
             "void two hex steps away does not affect the tile"
         );
+    }
+
+    #[test]
+    fn validate_boss_placement_rejects_bosses_near_a_capital() {
+        let size = 24;
+        let p = player(0, "fire_mages");
+        let cap = IVec2::new(12, 12);
+        let mut buildings = empty_buildings(size);
+        buildings.buildings[cap.x as usize * size + cap.y as usize] = Some(GeneratedBuilding {
+            id: p.0,
+            player_race: p.1.clone(),
+            building_type: BuildingType::Capital,
+        });
+        let config = generation_config(size, vec![p.clone()]);
+
+        let far_a = (2usize, 2usize);
+        let far_b = (2usize, 3usize);
+        let close = (12usize, 13usize);
+        assert!(hex::distance(cap, IVec2::new(far_a.0 as i32, far_a.1 as i32)) >= 6);
+        assert!(hex::distance(cap, IVec2::new(close.0 as i32, close.1 as i32)) < 6);
+
+        let mut bosses = vec![None; size * size];
+        bosses[far_a.0 * size + far_a.1] = Some(Boss {
+            id: p.0,
+            player_race: p.1.clone(),
+            boss_type: BossType::Attacker,
+        });
+        bosses[far_b.0 * size + far_b.1] = Some(Boss {
+            id: p.0,
+            player_race: p.1.clone(),
+            boss_type: BossType::Attacker,
+        });
+        let valid = BossMapNoBevy {
+            bosses: bosses.clone(),
+            size,
+        };
+        assert!(validate_boss_placement(&config, &valid, &buildings));
+
+        bosses[far_b.0 * size + far_b.1] = None;
+        bosses[close.0 * size + close.1] = Some(Boss {
+            id: p.0,
+            player_race: p.1.clone(),
+            boss_type: BossType::Attacker,
+        });
+        let invalid = BossMapNoBevy { bosses, size };
+        assert!(!validate_boss_placement(&config, &invalid, &buildings));
     }
 
     #[test]

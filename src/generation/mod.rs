@@ -6,7 +6,7 @@ mod terrain_generator;
 mod units_generator;
 use std::fmt::Debug;
 
-use crate::generation::boss_generation::generate_bosses::BossMapNoBevy;
+use crate::generation::boss_generation::generate_bosses::{BossMapNoBevy, validate_boss_placement};
 use crate::generation::races_generation::capitals_generation::{CapitalsPos, PlayerInfluenceMap};
 use crate::generation::races_generation::generate_cities::BuildingMapNoBevy;
 use crate::generation::resource_generator::starter_park::{
@@ -83,6 +83,9 @@ fn try_generate_map_resources(config: &GenerationConfig) -> Option<GeneratedMapR
     let fog = FogMap::new(config, &capitals_pos);
     let buildings = BuildingMapNoBevy::new(config, &capitals_pos, &terrain);
     let bosses = BossMapNoBevy::new(config, &terrain, &buildings);
+    if !validate_boss_placement(config, &bosses, &buildings) {
+        return None;
+    }
     resources.populate_common(config, &terrain, &buildings, &bosses);
     if !validate_starter_park(&terrain, &resources, &capitals_pos) {
         return None;
@@ -382,5 +385,53 @@ impl Plugin for GameMapGeneration {
                 Update,
                 map_ready.run_if(in_state(MapGenerationLoadingState::Loading)),
             );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::components::{AiDifficulty, Id, PlayerRace};
+    use crate::world::game_configs::{LocalPlayerConfig, PlayerConfig};
+    use smol_str::SmolStr;
+
+    #[test]
+    fn medium_game_config_generates_with_starter_parks_and_safe_bosses() {
+        let races = vec![
+            (Id(0), PlayerRace::new(SmolStr::from("fire_mages"))),
+            (Id(1), PlayerRace::new(SmolStr::from("water_mages"))),
+            (Id(2), PlayerRace::new(SmolStr::from("stone_mages"))),
+        ];
+        let mut races = races;
+        for i in 0..8u16 {
+            races.push((
+                Id(Id::BARBARIAN_RANGE.start as u16 + i),
+                PlayerRace::new(SmolStr::from("Barbarian")),
+            ));
+        }
+        let player_config = PlayerConfig::new(
+            MapSize::Medium,
+            MapShape::Jagged,
+            Id(0),
+            PlayerRace::new(SmolStr::from("fire_mages")),
+        );
+        let local = LocalPlayerConfig {
+            seed: 42,
+            races,
+            ai_difficulty: AiDifficulty::Normal,
+        };
+        let mut config = GenerationConfig::new(&player_config, &local);
+        let mut generated = None;
+        for _ in 0..MAX_MAP_GENERATION_ATTEMPTS {
+            if let Some(result) = try_generate_map_resources(&config) {
+                generated = Some(result);
+                break;
+            }
+            config.seed = next_seed(config.seed);
+        }
+        assert!(
+            generated.is_some(),
+            "medium map must be generatable with starter park and boss clearance"
+        );
     }
 }
