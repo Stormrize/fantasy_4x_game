@@ -298,7 +298,7 @@
     "unit_skill_desc": "Kontrollmagier, der Positionen und Effekte manipuliert.",
     "unit_builder_desc": "Sammelt Ressourcen und errichtet Gebäude.",
 
-    "building_capital_desc": "Herz des Reiches. Produziert Ressourcen und bildet Armeen aus.",
+    "building_capital_desc": "Herz des Reiches. Produziert Ressourcen und wirbt Kampfeinheiten bis zu seinem Level an.",
     "building_captured_city_desc": "Eine eroberte Siedlung mit stetigem Einkommen.",
     "building_barbarian_city_desc": "Eine wilde Festung, die Gold und Truppen erzeugt.",
 
@@ -318,7 +318,7 @@
     "building_wall_desc": "Blockiert den Durchgang durch das Feld. Kann zerstört werden.",
     "building_field_camp_desc": "Ermöglicht Bauen, Sammeln und Ressourcentransport über Straßen.",
     "building_mine_desc": "Eine verborgene einmalige Falle, die einem Feind Schaden zufügt.",
-    "building_rally_point_desc": "Ein Sammelpunkt, an dem Einheiten angeworben werden können.",
+    "building_rally_point_desc": "Zusätzlicher Rekrutierungspunkt abseits der Hauptstadt mit höherer Kapazität.",
     "building_forge_desc": "Senkt die Kosten für das Anwerben von Einheiten.",
     "building_mana_source_desc": "Erhöht das maximale Mana.",
     "building_mana_accumulator_desc": "Erhöht die Manaregeneration pro Zug.",

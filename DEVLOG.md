@@ -3,6 +3,426 @@
 Короткий дневник изменений. Новые записи добавляются сверху.
 Формат: дата, задача, что изменено, затронутые файлы, тесты, примечания.
 
+## 2026-12-27 - Реализация раннего баланса по техплану
+
+**Задача:** реализовать `design/implementation_plan.md` по пунктам с отдельными
+коммитами.
+
+**Сделано (коммиты по порядку):**
+
+- `1633ac9` — старт без науки (science 0) и еда как обслуживание боевых юнитов
+  (`LevelCost.maintenance` списывается из еды в `update_world`, подпись `f` в
+  карточке юнита), тесты на списание и обрезку до нуля.
+- `66238ba` — наука только с `ResearchCenter` (у городов 0), доходы 3/6/10,
+  содержание 3/5/8, цены дерева 20/40/80, корни 10–15 золота, у `Road`
+  содержание 0; тесты тиров и единственного источника науки.
+- `6f81baa` — замедление экономики (целевые доходы/цены/содержание столицы,
+  `House`, `MediumBuilding`, `LargeBuilding`, `ResearchCenter`), исправление
+  бага `MediumBuilding` L3 314 → 16, апгрейд зданий теперь стоит цену
+  следующего уровня (`Levels::next_upgrade_cost`) в actions/AI/UI.
+- `1e85c88` — детерминированный стартовый парк у столицы: 4 small / 1 medium /
+  1 large и Gold 6, Science 2, Food 6 в радиусе 2, исключение занятых клеток
+  из случайного прохода, валидация парка в генерации.
+- `f250404` — боссы не ближе 6 гексов к любой реальной столице, фильтр
+  кандидатов и валидация с перегенерацией сида; обновлены тесты боссов и
+  добавлен регрессионный тест генерации Medium-карты.
+- `758d4e3` — столица нанимает все архетипы (уровень юнита по уровню
+  столицы, `spawn_capacity` 1/2/3), `RallyPoint` — дополнительный спавнер
+  (2/4/6), ИИ выбирает любой спавнер (столицу или точку сбора).
+- Синхронизированы описания `Capital`/`RallyPoint` в локализациях и
+  `design/building_tree.md`.
+
+**Файлы:** `src/world/game_configs.rs`, `src/world/game_resources/data/building.rs`,
+`src/game/game_logic_plugin/action/action_systems/{update_world.rs,upgrade_entity.rs}`,
+`src/game/game_logic_plugin/action/rules/spawn_rules.rs`,
+`src/game/game_logic_plugin/ai/planning.rs`,
+`src/generation/{mod.rs,boss_generation/generate_bosses.rs,resource_generator/*}`,
+UI (`sidebar/detail/unit.rs`, `overhead/info.rs`), тесты, локализации,
+`design/{building_tree.md,balance_audit.md,implementation_plan.md}`.
+
+**Тесты:** `cargo test --quiet` — 246 passed, 0 failed.
+
+**Примечания:** WIP-пункты раздела 7 техплана не реализовывались. Untracked
+WIP пользователя (`tech_tree/`, `unlock.rs`, `right_panel/branches.rs` и др.)
+не коммитился; в `tech_tree/popup.rs` при коммите заменить формат
+обслуживания юнита `g` на `f`. Старые некоммиченные изменения в `planning.rs`
+и `overhead/info.rs` сохранены в рабочем дереве (в коммиты попали только
+наши хунки).
+
+## 2026-12-27 - Техплан раннего баланса и детерминированного старта
+
+**Задача:** оформить конкретный список изменений для реализации раннего
+баланса (первые 5–10 ходов) с учётом решений пользователя.
+
+**Сделано:**
+
+- Создан `design/implementation_plan.md`: стартовый пакет (наука 0), еда как
+  обслуживание боевых юнитов, замедление экономики (целевые доходы/цены/
+  содержание), наука только с `ResearchCenter` и перенос открытия корней за
+  пределы первых 10 ходов, детерминированный стартовый парк у столицы,
+  боссы не ближе 6 гексов к столице (иначе перегенерация), найм боевых
+  юнитов в столице с уровнем по уровню столицы и новая роль `RallyPoint`.
+- Отдельным разделом зафиксированы WIP-пункты (нереализованные эффекты,
+  статусы, редкие ресурсы, баги варваров/апгрейдов и т. д.) и критерии
+  приёмки с тестами.
+
+**Файлы:** `design/implementation_plan.md`, `DEVLOG.md`.
+
+**Тесты:** код не менялся; `cargo test --quiet` — 228 passed, 0 failed.
+
+**Примечания:** документ — план, игровые числа в коде не менялись.
+
+## 2026-12-27 - Аудит данных и баланса ранней игры
+
+**Задача:** собрать данные всех юнитов, зданий, ресурсов и боссов (включая
+варваров) в один документ и сделать первичный анализ баланса первых
+4–10 ходов, в том числе по скриншотам карт без тумана.
+
+**Сделано:**
+
+- Создан `design/balance_audit.md`: сводные таблицы юнитов всех 4 рас
+  (Fire/Water/Stone/Barbarian) с ценами, обслуживанием, статами и
+  способностями; таблицы всех 26 зданий по уровням; обычные и редкие
+  ресурсы; боссы и правила их расстановки.
+- Зафиксированы факты механики старта: 10g/20f/10s/20-40 маны, 1 строитель
+  (3 заряда), доход столицы 10/10/2, списание стоимости апгрейдов по
+  текущему уровню.
+- Разобран баланс: ROI зданий, темп науки, манa-лимит, юниты/защита,
+  нереализованные эффекты, а также баги (MediumBuilding L3 314g, дубли id
+  варваров, мёртвая еда и обслуживание юнитов, тупиковые уровни юнитов).
+- Предложена схема детерминированного стартового парка у столицы
+  (фикс. биомы/ресурсы в радиусе 1–2, исключение из случайного прохода,
+  валидация генерации) и ориентиры по ценам/ROI на первые 10 ходов.
+- Проанализированы 5 скриншотов карт: перекос состава биомов между расами,
+  8 серых анклавов варваров, отсутствие гарантированных ресурсов у столиц,
+  боссы в стартовой зоне.
+
+**Файлы:** `design/balance_audit.md`, `DEVLOG.md`.
+
+**Тесты:** код не менялся; `cargo test --quiet` — 228 passed, 0 failed.
+
+**Примечания:** документ — анализ и рекомендации, игровые числа в коде не
+менялись. Отдельно стоит решить, чинить ли найденные баги (особенно 314
+золота у MediumBuilding L3 и дубли id варваров) до настройки баланса.
+
+## 2026-12-27 - 3D-модели и иконки общих ресурсов
+
+**Задача:** сделать 3D-модели общих ресурсов (золото, мана, еда), убрать
+цветовые `small_resource`/`medium_resource`/`large_resource` из расовых
+`visual.ron`, добавить `ResourceAssets`, подключить модели в рендерер и
+иконки в UI кодекса.
+
+**Сделано:**
+
+- Созданы Sculta-модели в `assets/models/resources/`: `gold.glb` (тупые
+  золотые призмы на серой породе), `mana.glb` (острые кристаллы маны в
+  разные стороны; маппится на `CommonKind::Science`), `food.glb`
+  (дерево-куст с крупными листьями, красными и золотыми плодами).
+- Превью 512×512 с прозрачным фоном лежат в
+  `assets/models/resources/previews/<name>.png` и используются как иконки.
+- `CommonKind` получил `Hash`, `model_path()`, `icon_path()` и
+  `model_scale()`; модель/иконка общие для всех рас.
+- Новый загрузчик `resource_assets_loader_plugin.rs` с `ResourceAssets`:
+  грузится в `GameAssetsLoader`, ждётся в `all_game_assets_loaded` и
+  складывается в `RenderConfig::resource_assets`.
+- `resource_renderer.rs` спавнит `WorldAssetRoot`-модели вместо кубов;
+  `FogMemory` хранит `CommonKind` вместо `LayerVisual` с расой/индексом.
+- `RaceAssets` больше не хранит материалы ресурсов; поля ресурсов удалены
+  из `RawRaceAssets` и всех четырёх `visual.ron`.
+- Иконки ресурсов загружаются в `Icons::resources`
+  (`icons_loader_plugin.rs`), используются в дереве кодекса и в заголовке
+  detail-страницы `sidebar/detail/resources.rs`.
+
+**Файлы:**
+`assets/models/resources/{gold.glb,mana.glb,food.glb,previews/*.png,README.md}`,
+`assets/core/races/*/visual.ron`,
+`src/world/game_resources/data/{resource.rs,icons.rs,visual_race_data.rs}`,
+`src/io/in_game_loading/{mod.rs,resource_assets_loader_plugin.rs,game_assets_loader_plugin.rs}`,
+`src/io/startup_loading/icons_loader_plugin.rs`,
+`src/world/game_configs.rs`,
+`src/app/in_game_flow.rs`,
+`src/game/renderer/{resource_renderer.rs,fog_memory.rs,mod.rs,chunk_renderer.rs}`,
+`src/ui/in_game_ui/sidebar/{tree.rs,detail/resources.rs}`.
+
+**Тесты:** `cargo test --quiet` — 228 passed, 0 failed.
+
+**Примечания:** чек-лист `model_scale()` подобран по габаритам моделей,
+чтобы ресурсы были заметно меньше зданий на тайле.
+
+## 2026-12-27 - Перегенерация карты при неудачном сиде
+
+**Задача:** убрать `unwrap()` при расстановке столиц и отклонять несбалансированные карты с перегенерацией на новом сиде.
+
+**Сделано:**
+
+- `PlayerInfluenceMap::flood_fill_balance` теперь возвращает
+  `Option<PlayerInfluenceMap>`: если любой не-Barbarian игрок получает на 25%
+  меньше клеток, чем игрок с максимальной территорией, возвращается `None`.
+- `generate_map_resources` разбит на `try_generate_map_resources` и цикл
+  попыток (до 64) с производным новым сидом (`next_seed`); итоговый сид
+  возвращается и синхронизируется обратно в `LocalPlayerConfig.seed`.
+- `map_ready` не паникует при отсутствии задачи; после исчерпания попыток
+  отправляет `AppNavigation::OpenMainMenu`.
+- `GenerationConfig` получил `Clone`.
+
+**Файлы:**
+`src/generation/mod.rs`,
+`src/generation/races_generation/capitals_generation/fps_mainland_generation/flood_fill_balance.rs`,
+`src/world/game_configs.rs`.
+
+**Тесты:** `cargo test` - 226 passed; падает существующий несвязанный
+`cycle_clears_at_terrain`. Добавлен тест
+`rejects_map_when_a_real_player_gets_25_percent_fewer_tiles`.
+
+## 2026-12-26 - Боссы в кодексе (sidebar)
+
+**Задача:** добавить записи о мини-боссах в дерево кодекса и связать их с
+инфо-действием на карте.
+
+**Сделано:**
+
+- В `Category` добавлена `Bosses`, в `GlossaryNode` -
+  `Boss(PlayerRace, BossType)`; `ancestors` открывают расу и категорию.
+- `info` action для `TileLayer::Boss` находит босса в `BossMap` и раскрывает
+  `GlossaryNode::Boss` (в `ActionCtx` добавлены `bosses_map` и `boss_meta`).
+- Sidebar: ветка `Bosses` по `BossType::ALL`, detail-страница `boss.rs` с
+  базовыми характеристиками, способностями и кликабельными наградами.
+- Иконки превью боссов загружаются в `Icons::bosses`.
+- Добавлены локализации `bosses`, `boss_label`, названия/описания боссов и
+  `rewards` в en/ru/de; `TestWorld` получил `BossMap` и `spawn_boss`.
+- Тесты: `Boss` из инфо-действия раскрывает запись и категорию; тесты
+  `get_top_layer` и cycle уже покрывали слой.
+
+**Файлы:**
+`src/world/ui_and_graphic_resources/in_game_ui/glossary_state.rs`,
+`src/world/game_resources/data/{boss.rs,icons.rs}`,
+`src/io/startup_loading/icons_loader_plugin.rs`,
+`src/game/game_logic_plugin/action/action_systems/{mod.rs,info.rs}`,
+`src/game/game_logic_plugin/action/action_systems/tests/{support.rs,info_tests.rs}`,
+`src/ui/in_game_ui/sidebar/{tree.rs,labels.rs}`,
+`src/ui/in_game_ui/sidebar/detail/{mod.rs,boss.rs}`,
+`assets/locales/{en,ru,de}/main.ron`, `DEVLOG.md`.
+
+**Тесты:** `cargo test` — 226 passed, 0 failed.
+
+## 2026-12-26 - Слой Boss в TileLayer и выборе клетки
+
+**Задача:** добавить боссов как отдельный слой между зданиями и юнитами,
+показать их в overhead-меню/info и не сломать цикл выбора.
+
+**Сделано:**
+
+- В `TileLayer` добавлен вариант `Boss` (после `Building`), в `TileContent` -
+  флаг `boss` и параметр в `TileContent::from_world`; верхний слой теперь
+  учитывает `Boss` между `Unit` и `Building`.
+- `click_router` и `army_nav` заполняют флаг босса из `BossMap`.
+- `cycle_selection_system` спускается `Unit -> Boss -> Building -> Resource ->
+Terrain`; переход вынесен в чистую `next_layer` и покрыт тестами.
+- `manage_selected_entity` шлёт новое сообщение `RenderBoss` для подсветки
+  клетки босса; `selection_renderer` рисует одиночный контур.
+- Overhead: для `Boss` только `Info` (босс не принадлежит игроку), своя высота
+  меню и живой info-снапшот из `BossData`/`CurrentHp`.
+- Info-действие для `Boss` открывает inspected-клетку без записи в кодексе;
+  Alt в keyboard router шлёт `Action::Info` для слоя босса.
+- Добавлены ключи `layer_boss` в локализации en/ru/de.
+
+**Файлы:** `src/world/components.rs`,
+`src/world/events/render_selection_messages.rs`, `src/world/events/mod.rs`,
+`src/world/ui_and_graphic_resources/in_game_ui/overhead_state.rs`,
+`src/game/game_logic_plugin/selection/{click_router.rs,manage_selected_entity.rs}`,
+`src/game/game_logic_plugin/action/selection_systems/cycle.rs`,
+`src/game/game_logic_plugin/action/action_systems/info.rs`,
+`src/game/game_logic_plugin/action/keyboard_router.rs`,
+`src/game/renderer/selection_renderer.rs`,
+`src/ui/in_game_ui/combat_phase/army_nav.rs`,
+`src/ui/in_game_ui/overhead/{layout.rs,menu.rs,info.rs}`,
+`assets/locales/{en,ru,de}/main.ron`, `DEVLOG.md`.
+
+**Тесты:** `cargo test` — 225 passed, 0 failed.
+
+**Хвосты:** запись боссов в кодексе добавлена отдельной задачей выше.
+
+## 2026-12-26 - Баланс площадей в flood_fill_balance
+
+**Задача:** убрать перекос площадей между расами при разбиении земли после
+генерации столиц.
+
+**Причина:** `FrontierNode` хранил снимок `claimed_count` на момент push;
+регион с широким фронтом получал пачку устаревших приоритетов и успевал
+забрать лишние клетки, пока другие ждали. Плюс `Ord`/`Eq` узла были
+несогласованы.
+
+**Сделано:**
+
+- Убран `FrontierNode`; теперь у каждого владельца свой frontier-heap по BFS
+  расстоянию, а глобальный `owner_heap` ключуется по актуальному размеру
+  региона (устаревшие записи отбрасываются при pop).
+- На каждом шаге расширяется самый маленький регион, у которого есть фронт;
+  варвары по-прежнему останавливаются на `BARBARIAN_REGION_DIVISOR` и их
+  оставшиеся клетки делят реальные игроки.
+- Добавлены тесты: ровная земля `[75, 74, 76]` вместо `[81, 75, 69]` и
+  варварский центр `[108, 10, 107]` при капе 10.
+
+**Файлы:**
+`src/generation/races_generation/capitals_generation/fps_mainland_generation/flood_fill_balance.rs`,
+`DEVLOG.md`.
+
+**Тесты:** `cargo test --quiet` — 218 passed, 0 failed.
+
+## 2026-12-26 - Правила границ и глобальный FPS для мини-боссов
+
+**Задача:** запретить боссам спавн у void (`None`) и на границе с чужим
+государством, перевести выбор клеток на жадный furthest point sampling по всем
+зданиям и уже выбранным боссам (включая другие расы), сохранив запрет боссов у
+варваров и действие правил на их территорию.
+
+**Сделано:**
+
+- `BossPlacement`: добавлены `VOID_MARGIN = 1` и `FOREIGN_BORDER_MARGIN = 1`;
+  кандидат обязан иметь в радиусе 1 только свои клетки без `None`.
+- `select_globally` заменяет локальный выбор по расе: пулы кандидатов всех
+  не-варварских рас перемешиваются, затем по раундам каждая раса берёт клетку
+  с максимальной минимальной гекс-дистанцией до всех зданий и уже выбранных
+  боссов; между любыми боссами (в том числе разных рас) держится
+  `MIN_SPACING = 3`.
+- Варвары по-прежнему не получают боссов, но их клетки и города участвуют в
+  проверках границ, клиренса и FPS.
+- Тесты обновлены и добавлены на глобальный спейсинг, void/чужую границу,
+  варварские земли и детерминизм.
+
+**Файлы:** `src/generation/boss_generation/generate_bosses.rs`, `DEVLOG.md`.
+
+**Тесты:** `cargo test --quiet` — 216 passed, 0 failed.
+
+## 2026-12-26 - Фреймы, загрузка и рендер трёх мини-боссов
+
+**Задача:** сделать фреймы трёх боссов (`BossType::Attacker` — красный
+острый, `Tanky` — зелёный жирный слайм, `Mana` — синий летающий ангел),
+подключить загрузку ассетов и рендер по туману.
+
+**Сделано:**
+
+- `BossType::model_path()`/`icon_path()` в `world/game_resources/data/boss.rs`;
+  модели лежат в `assets/models/bosses/{ravager,bloated_horror,arcane_colossus}.glb`,
+  превью — рядом (`*.png`, `contact_sheet.png`, `README.md`).
+- Новый загрузчик `io/in_game_loading/boss_assets_loader_plugin.rs`
+  (`BossAssets`): грузится вместе с `BuildingAssets`, проверяется в
+  `all_game_assets_loaded` и передаётся в `RenderConfig::boss_assets` через
+  `app/in_game_flow.rs`.
+- `FogMemory`/`TileMemory` хранят `boss: Option<BossType>`; `WorldMaps`
+  получил `BossMap`, `update_fog_memory` читает боссов через `Query<&BossType>`,
+  `ChunkSnapshot::bosses_differ` перестраивает только слой боссов.
+- Новый `game/renderer/boss_renderer.rs`: спавн/деспавн по чанкам, масштаб
+  `0.12`, поворот `45°` к камере; интегрирован в `Rendered`, `mod.rs`,
+  `chunk_renderer.rs` (загрузка/выгрузка) и `refresh_visible_chunks`.
+- Модели Sculta: `ravager` (рогатый красный громила с шипами, ядром и
+  зазубренным клевером), `bloated_horror` (зелёный жирный слайм с пузырями,
+  зубастой мордой и слюной), `arcane_colossus` (синий парящий ангел с
+  многослойными крыльями, нимбом, посохом и рунным кругом).
+- Тесты: существование моделей/превью, `bosses_differ` в `ChunkSnapshot`,
+  направление поворота босса к камере.
+
+**Файлы:** `src/world/game_resources/data/boss.rs`,
+`src/world/game_resources/mod.rs`, `src/world/game_configs.rs`,
+`src/io/in_game_loading/{mod,boss_assets_loader_plugin,game_assets_loader_plugin}.rs`,
+`src/app/in_game_flow.rs`,
+`src/game/renderer/{mod,boss_renderer,chunk_renderer,fog_memory}.rs`,
+`assets/models/bosses/*`, `assets/models/README.md`, `DEVLOG.md`.
+
+**Тесты:** `cargo test --quiet` — 214 passed, 0 failed.
+
+**Хвосты:** боссы пока статичны (без анимации парения/крыльев); отдельной
+иконки в UI для `BossType::icon_path` пока нет, путь только зарезервирован.
+
+## 2026-12-26 - Ресурсы без редких спавнов и чистый радиус вокруг боссов
+
+**Задача:** убрать генерацию редких ресурсов с карты, удалить `ResourceType`
+и запретить спавн ресурсов в радиусе 2 от боссов.
+
+**Сделано:**
+
+- Из `generation/resource_generator/resource_generation.rs` удалены
+  `generate_rare`, `RareSpawn`, выбор и расчёт силы редких ресурсов; карта
+  теперь хранит только `CommonResource`.
+- `ResourceMap` переведён на `Vec<Option<CommonResource>>`;
+  `ResourceType` удалён из `world/game_resources/data/resource.rs`.
+  `RareKind`/`RareResource` оставлены для награды боссов и инвентаря игрока.
+- Добавлена проверка `ResourceWindow::BOSS_CLEARANCE = 2`: общие ресурсы не
+  ставятся на клетки на расстоянии `<= 2` по гексам от любого босса
+  (`BossMapNoBevy`), включая саму клетку босса.
+- Обновлены потребители: `gather_entity` (только общие ресурсы), `info`
+  (только `CommonResource`), `overhead/info`, `fog_memory`, AI
+  (`memory`/`perception`/`planning` — убраны `rare_resources`/`known_rare`),
+  тестовые хелперы и тесты.
+
+**Файлы:** `src/generation/resource_generator/resource_generation.rs`,
+`src/world/game_resources/data/resource.rs`,
+`src/world/game_resources/resource_map.rs`, `src/world/rules.rs`,
+`src/game/game_logic_plugin/action/action_systems/{gather_entity,info}.rs`,
+`src/game/game_logic_plugin/action/action_systems/tests/{support,gather_entity_tests,info_tests}.rs`,
+`src/game/game_logic_plugin/ai/{memory,perception,planning}.rs`,
+`src/game/renderer/fog_memory.rs`, `src/ui/in_game_ui/overhead/info.rs`.
+
+**Тесты:** `cargo test --quiet` — 211 passed, 0 failed.
+
+**Хвосты:** `RaceAssets::resources` ещё содержит слоты под старые редкие
+ресурсы (индексы 3..6), UI-кодекс/локализация для `RareKind` и инвентарь
+остались; награды боссов `BossReward` пока не выдаются.
+
+## 2026-12-26 - Генерация мини-боссов и их сигнатуры
+
+**Задача:** добавить генерацию мини-боссов (по `design/building_tree.md`)
+после зданий и до ресурсов, с тремя архетипами и сигнатурами в `world`.
+
+**Сделано:**
+
+- В `world/game_resources/data/boss.rs` добавлены `BossType` (Attacker,
+  Tanky, Mana), `AttackPattern`, `BossBasicAttack`, `BossAbility`,
+  `BossTrigger`, `BossReward`, `BossData` и ECS-бандл `Boss`.
+  `BossData::from_type` описывает три архетипа:
+    - `Attacker` — сильная одиночная базовая атака, атаки Diagonal/Sides/Star,
+      самобафф `DamageBuff`, триггер на 30% HP с `DamageBuff`;
+    - `Tanky` — 1200 HP, слабая область с `SustainedDamage`, способность с DoT,
+      постепенный отхил `Heal`, триггер на 30% HP с `Heal`;
+    - `Mana` — линейные атаки, AoE-ульта с длинным КД, `Silence` по врагам и
+      сам `Stun` на 2 хода после ульты, без триггера.
+      Награды: AttackScroll+RevealScroll / Food+Gold / ManaScroll+HealScroll.
+- Новый модуль `generation/boss_generation/generate_bosses.rs`:
+  `BossMapNoBevy` ищет клетки своей расы (по `biome.id`) минимум в 3 шагах
+  от всех зданий с fallback 2, не ближе 1 клетки к границе карты, с
+  минимальным шагом 3 между боссами одной расы. Желаемое число зависит от
+  размера карты (1/2/3); если одной расе влезает меньше, все расы урезаются
+  до общего минимума. Тип босса выбирается случайно, детерминированно от
+  seed (отдельный RNG-поток).
+- `generation/mod.rs`: генерация боссов вызывается сразу после `BuildingMapNoBevy`
+  и до `ResourceMap`; `BossMapNoBevy` входит в `GeneratedMapResources` и
+  спавнится в ECS-сущности с ресурсом `BossMap`.
+- `ResourceMap::new` принимает `&BossMapNoBevy` и не ставит ресурсы на клетки
+  боссов; добавлено `world/game_resources/boss_map.rs`.
+
+**Файлы:** `src/world/game_resources/data/boss.rs`,
+`src/world/game_resources/data/mod.rs`,
+`src/world/game_resources/boss_map.rs`,
+`src/world/game_resources/mod.rs`,
+`src/generation/boss_generation/{mod.rs,generate_bosses.rs}`,
+`src/generation/mod.rs`,
+`src/generation/resource_generator/resource_generation.rs`.
+
+**Тесты:** `cargo test --quiet` — 210 passed, 0 failed.
+
+**Хвосты (следующий шаг):**
+
+- Рендер и туман: `BossMap` пока не подключён к `WorldMaps`, рендереру,
+  selection/census/fog memory; у боссов нет мешей и иконок.
+- Бой и AI: `Boss` не является `CombatUnit`, не участвует в `simulation`/`ai`,
+  `AttackPattern`, `self_debuffs` и `BossTrigger` (30% HP) пока не
+  обрабатываются в `affect`/`update_world`; нет ходов боссов и выдачи наград
+  `BossReward` после смерти.
+- UI: нет карточки босса/кодекса/локализации; артефакты и реликвии не
+  делались (по ТЗ пока без них).
+- Онлайн: сервер должен возвращать поле `bosses` в `GeneratedMapResources`.
+- Баланс чисел и выбор типа босса оставлены черновыми (тип пока случайный).
+
 ## 2026-12-26 - Edge scroll камеры и звёздный фон
 
 **Задача:** подключить `CameraConfig::edge_scroll_enabled` / `edge_scroll_speed`,
