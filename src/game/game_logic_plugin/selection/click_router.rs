@@ -66,10 +66,12 @@ pub fn route_selection(
                 // orders are queued through the combat bar instead.
 
                 let Some(layer) = already_selected_tile.layer else {
+                    clear.write(Clear);
                     continue;
                 };
 
                 if !matches!(layer, TileLayer::Unit) {
+                    clear.write(Clear);
                     continue;
                 }
 
