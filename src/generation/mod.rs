@@ -9,6 +9,9 @@ use std::fmt::Debug;
 use crate::generation::boss_generation::generate_bosses::BossMapNoBevy;
 use crate::generation::races_generation::capitals_generation::{CapitalsPos, PlayerInfluenceMap};
 use crate::generation::races_generation::generate_cities::BuildingMapNoBevy;
+use crate::generation::resource_generator::starter_park::{
+    apply_starter_park, validate_starter_park,
+};
 use crate::generation::terrain_generator::PerlinPlaceholder;
 use crate::generation::units_generator::generate_units::UnitsMapNoBevy;
 use crate::world::components::{MapShape, MapSize};
@@ -75,10 +78,15 @@ fn try_generate_map_resources(config: &GenerationConfig) -> Option<GeneratedMapR
     let capitals_pos = CapitalsPos::calculate_player_positions_flood_fill(config, &terrain)?;
     let influence_map = PlayerInfluenceMap::flood_fill_balance(config, &terrain, &capitals_pos)?;
     terrain.final_terrain_map(config, &perlin, &influence_map);
+    let mut resources = ResourceMap::new_empty(config.terrain_size);
+    apply_starter_park(&mut terrain, &mut resources, &capitals_pos)?;
     let fog = FogMap::new(config, &capitals_pos);
     let buildings = BuildingMapNoBevy::new(config, &capitals_pos, &terrain);
     let bosses = BossMapNoBevy::new(config, &terrain, &buildings);
-    let resources = ResourceMap::new(config, &terrain, &buildings, &bosses);
+    resources.populate_common(config, &terrain, &buildings, &bosses);
+    if !validate_starter_park(&terrain, &resources, &capitals_pos) {
+        return None;
+    }
     let units = UnitsMapNoBevy::new(config, &capitals_pos);
 
     Some(GeneratedMapResources {

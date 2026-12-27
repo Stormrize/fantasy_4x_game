@@ -30,19 +30,40 @@ impl ResourceWindow {
 }
 
 impl ResourceMap {
+    pub fn new_empty(size: usize) -> Self {
+        Self {
+            map: vec![None; size * size],
+            size,
+        }
+    }
+
+    pub fn populate_common(
+        &mut self,
+        config: &GenerationConfig,
+        terrain: &TerrainMap,
+        buildings: &BuildingMapNoBevy,
+        bosses: &BossMapNoBevy,
+    ) {
+        let mut rng = ChaCha8Rng::seed_from_u64(config.seed as u64);
+        generate_common(
+            &mut self.map,
+            terrain,
+            buildings,
+            bosses,
+            self.size,
+            &mut rng,
+        );
+    }
+
     pub fn new(
         config: &GenerationConfig,
         terrain: &TerrainMap,
         buildings: &BuildingMapNoBevy,
         bosses: &BossMapNoBevy,
     ) -> Self {
-        let mut rng = ChaCha8Rng::seed_from_u64(config.seed as u64);
-        let size = config.terrain_size;
-        let mut map: Vec<Option<CommonResource>> = vec![None; size * size];
-
-        generate_common(&mut map, terrain, buildings, bosses, size, &mut rng);
-
-        Self { map, size }
+        let mut resources = Self::new_empty(config.terrain_size);
+        resources.populate_common(config, terrain, buildings, bosses);
+        resources
     }
 }
 
@@ -115,11 +136,11 @@ fn place_common(
 ) {
     window.shuffle(rng);
 
-    let Some((row, col)) = window
-        .iter()
-        .copied()
-        .find(|&(row, col)| !buildings.is_some(row, col) && !near_boss(row, col, boss_positions))
-    else {
+    let Some((row, col)) = window.iter().copied().find(|&(row, col)| {
+        map[row * size + col].is_none()
+            && !buildings.is_some(row, col)
+            && !near_boss(row, col, boss_positions)
+    }) else {
         return;
     };
 
@@ -207,6 +228,53 @@ mod tests {
             });
         }
         BossMapNoBevy { bosses, size }
+    }
+
+    #[test]
+    fn occupied_tiles_are_not_overwritten_by_random_resources() {
+        let size = 5;
+        let race = PlayerRace::new(SmolStr::from("fire_mages"));
+        let mut terrain = TerrainMap {
+            map: vec![None; size * size],
+            size,
+        };
+        // Exactly one window of five small-biome cells.
+        for col in 0..5 {
+            terrain.map[col] = Some(Biome {
+                biome_type: BiomeType::SmallBiome,
+                id: Id(0),
+                owner_race: race.clone(),
+            });
+        }
+        let mut resources = ResourceMap::new_empty(size);
+        for col in 0..5 {
+            resources.set(
+                0,
+                col,
+                Some(CommonResource {
+                    kind: CommonKind::Food,
+                    amount: 99,
+                    owner_id: Some(Id(0)),
+                    owner_race: race.clone(),
+                }),
+            );
+        }
+        let config = generation_config(size);
+        let buildings = empty_buildings(size);
+        let bosses = BossMapNoBevy {
+            bosses: vec![None; size * size],
+            size,
+        };
+
+        resources.populate_common(&config, &terrain, &buildings, &bosses);
+
+        for col in 0..5 {
+            assert_eq!(
+                resources.get(0, col).map(|r| r.amount),
+                Some(99),
+                "occupied tile {col} must keep its resource"
+            );
+        }
     }
 
     #[test]
