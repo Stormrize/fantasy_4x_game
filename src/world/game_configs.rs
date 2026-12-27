@@ -66,7 +66,7 @@ impl PlayerData {
             id,
             gold: 10,
             food: 20,
-            science: 10,
+            science: 0,
             current_mana: 20,
             maximum_mana: 40,
             base_maximum_mana: 40,
@@ -408,6 +408,16 @@ pub struct ConfigType {
 #[cfg(test)]
 mod player_unlock_tests {
     use super::*;
+
+    #[test]
+    fn new_player_starts_without_science() {
+        let player = PlayerData::new(Id(0), PlayerRace::default());
+        assert_eq!(player.gold, 10);
+        assert_eq!(player.food, 20);
+        assert_eq!(player.science, 0);
+        assert_eq!(player.current_mana, 20);
+        assert_eq!(player.maximum_mana, 40);
+    }
 
     #[test]
     fn new_player_starts_with_free_buildings_and_locked_tree() {

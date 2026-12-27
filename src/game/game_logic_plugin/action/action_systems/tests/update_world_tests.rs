@@ -6,7 +6,7 @@ use crate::world::game_configs::Player;
 use crate::world::game_resources::data::buffs_and_debuffs::{Buff, Buffs, Debuff, Debuffs};
 use crate::world::game_resources::data::building::{BuildingLevel, BuildingType};
 use crate::world::game_resources::data::unit::{
-    CurrentHp, LevelAbilities, MovementPoints, UnitType,
+    CurrentHp, LevelAbilities, MovementPoints, UnitLevel, UnitType,
 };
 
 use super::support::*;
@@ -207,6 +207,54 @@ fn collects_building_income_and_mana_regeneration() {
     // Base mana regen 10, capped at max 40.
     assert_eq!(player.current_mana, 10);
     assert_eq!(player.maximum_mana, 40);
+}
+
+#[test]
+fn unit_upkeep_is_paid_from_food() {
+    let mut world = TestWorld::new(6);
+    let mut data = TestWorld::combat_unit_data(UnitType::DamageDealer, fresh_abilities());
+    data.level_economy.0[0].maintenance = 4;
+    world.spawn_combat_unit_data(
+        pos(2, 2),
+        PLAYER_ID,
+        human_race(),
+        UnitLevel::Beginner,
+        data,
+    );
+    world.with_player_mut(PLAYER_ID, |p| {
+        p.gold = 0;
+        p.food = 10;
+        p.science = 0;
+        p.current_mana = 0;
+    });
+
+    world.run_action(update_world());
+
+    assert_eq!(world.player(PLAYER_ID).food, 6);
+}
+
+#[test]
+fn unit_upkeep_clamps_food_at_zero() {
+    let mut world = TestWorld::new(6);
+    let mut data = TestWorld::combat_unit_data(UnitType::DamageDealer, fresh_abilities());
+    data.level_economy.0[0].maintenance = 5;
+    world.spawn_combat_unit_data(
+        pos(2, 2),
+        PLAYER_ID,
+        human_race(),
+        UnitLevel::Beginner,
+        data,
+    );
+    world.with_player_mut(PLAYER_ID, |p| {
+        p.gold = 0;
+        p.food = 2;
+        p.science = 0;
+        p.current_mana = 0;
+    });
+
+    world.run_action(update_world());
+
+    assert_eq!(world.player(PLAYER_ID).food, 0);
 }
 
 #[test]

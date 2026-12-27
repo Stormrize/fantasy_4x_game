@@ -195,7 +195,7 @@ pub fn spawn(
             ui,
             language,
             "maintenance",
-            format!("{}g", cost.maintenance),
+            format!("{}f", cost.maintenance),
             accent,
         );
     }

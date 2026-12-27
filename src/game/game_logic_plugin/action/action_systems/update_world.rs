@@ -7,7 +7,7 @@
 //! * movement points are reset and re-applied with movement effects;
 //! * ability cooldowns tick down;
 //! * buffs/debuffs advance (and may damage or despawn units);
-//! * income and mana are collected.
+//! * income, unit food upkeep and mana are collected.
 //!
 //! It runs through `Action::UpdateWorld`, which the combat resolver enqueues
 //! once after the round's `Action::Attack` messages have been applied.
@@ -199,6 +199,7 @@ fn collect_income(ctx: &mut ActionCtx) {
         .into_iter()
         .map(|id| (id, building_totals(ctx, id)))
         .collect();
+    let upkeeps = unit_food_upkeep(ctx);
 
     for data in ctx.players.0.iter_mut() {
         let Some(totals) = totals
@@ -222,7 +223,15 @@ fn collect_income(ctx: &mut ActionCtx) {
         data.gold = data
             .gold
             .saturating_add(gold.saturating_sub(totals.maintenance) as Gold);
-        data.food = data.food.saturating_add(food as Food);
+        let upkeep = upkeeps
+            .iter()
+            .find(|(id, _)| *id == data.id)
+            .map(|(_, upkeep)| *upkeep)
+            .unwrap_or(0);
+        data.food = data
+            .food
+            .saturating_add(food as Food)
+            .saturating_sub(upkeep.min(u32::from(Food::MAX)) as Food);
         data.science = data.science.saturating_add(science as Science);
 
         // Mana Source sets the maximum, Accumulator and Soul Collector add regen.
@@ -236,6 +245,23 @@ fn collect_income(ctx: &mut ActionCtx) {
             .min(data.maximum_mana);
         data.kills_this_round = 0;
     }
+}
+
+/// Food upkeep of the player's combat units for the round, grouped by owner.
+fn unit_food_upkeep(ctx: &mut ActionCtx) -> Vec<(Id, u32)> {
+    let mut totals: Vec<(Id, u32)> = Vec::new();
+    for (_, id, level, _, _, _, _, _, level_cost) in ctx.combat_units.iter_mut() {
+        let Some(cost) = level_cost.level_cost(*level) else {
+            continue;
+        };
+        let maintenance = u32::from(cost.maintenance);
+        if let Some((_, total)) = totals.iter_mut().find(|(owner, _)| *owner == *id) {
+            *total = total.saturating_add(maintenance);
+        } else {
+            totals.push((*id, maintenance));
+        }
+    }
+    totals
 }
 
 /// Infirmary heals the owner's combat units between turns.
