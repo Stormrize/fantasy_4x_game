@@ -13,7 +13,7 @@ use crate::world::events::action_messages::{Action, RevealSource};
 use crate::world::game_resources::data::biome::BiomeType;
 use crate::world::game_resources::data::building::{BuildingData, BuildingLevel, BuildingType};
 use crate::world::game_resources::data::resource::{CommonKind, RareKind};
-use crate::world::game_resources::data::unit::{HELPER, UnitLevel, UnitType};
+use crate::world::game_resources::data::unit::{HELPER, UnitType};
 use bevy::math::IVec2;
 use bevy::tasks::ComputeTaskPool;
 use std::cmp::Ordering;
@@ -136,16 +136,12 @@ pub fn plan_bot_turn(snapshot: WorldSnapshot, profile: AiProfile) -> BotTurnPlan
         hires_left -= 1;
     }
 
-    // 1.5 Hire combat units if a rally point is available.
-    let rally_point = snapshot
-        .own_buildings
-        .iter()
-        .find(|b| b.building_type == BuildingType::RallyPoint)
-        .copied();
-    if let Some(building) = rally_point {
+    // 1.5 Hire combat units from any spawner (capital or rally point).
+    let spawner = snapshot.own_buildings.iter().find_map(|building| {
+        spawn_level(building.building_type, building.level).map(|level| (*building, level))
+    });
+    if let Some((building, level)) = spawner {
         let spawn_pos = building.pos;
-        let level =
-            spawn_level(BuildingType::RallyPoint, building.level).unwrap_or(UnitLevel::Beginner);
         for _ in 0..profile.max_combat_hires_per_turn {
             if snapshot.own_combat_units.len() >= profile.max_combat_units {
                 break;

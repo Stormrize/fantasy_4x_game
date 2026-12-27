@@ -682,9 +682,9 @@ pub struct Building {
 pub const CAPITAL: BuildingData = BuildingData {
     building_type: BuildingType::Capital,
     levels: Levels([
-        level(1, 2, 400, 100, 10, 10, 0, 50, 0, 5, 0),
-        level(2, 3, 650, 250, 20, 12, 0, 75, 0, 10, 0),
-        level(3, 4, 1000, 450, 32, 15, 0, 120, 0, 20, 0),
+        level(1, 2, 400, 100, 10, 10, 0, 50, 0, 5, 1),
+        level(2, 3, 650, 250, 20, 12, 0, 75, 0, 10, 2),
+        level(3, 4, 1000, 450, 32, 15, 0, 120, 0, 20, 3),
     ]),
 };
 
@@ -1168,9 +1168,9 @@ pub const MINE: BuildingData = BuildingData {
 pub const RALLY_POINT: BuildingData = BuildingData {
     building_type: BuildingType::RallyPoint,
     levels: Levels([
-        level(1, 1, 120, 20, 0, 0, 0, 25, 4, 0, 1),
-        level(1, 2, 240, 50, 0, 0, 0, 45, 7, 0, 1),
-        level(2, 3, 400, 90, 0, 0, 0, 75, 10, 0, 1),
+        level(1, 1, 120, 20, 0, 0, 0, 25, 4, 0, 2),
+        level(1, 2, 240, 50, 0, 0, 0, 45, 7, 0, 4),
+        level(2, 3, 400, 90, 0, 0, 0, 75, 10, 0, 6),
     ]),
 };
 
@@ -1555,6 +1555,24 @@ mod tests {
         assert_eq!(
             ROAD.levels.stats(BuildingLevel::Standard).effect(),
             BuildingEffect::Road { movement_bonus: 1 }
+        );
+    }
+
+    #[test]
+    fn cities_and_rally_points_have_spawn_capacity() {
+        for level in BuildingLevel::ALL {
+            assert!(CAPITAL.stats(level).spawn_capacity() > 0);
+            assert!(RALLY_POINT.stats(level).spawn_capacity() > 0);
+        }
+        assert_eq!(CAPITAL.stats(BuildingLevel::Standard).spawn_capacity(), 1);
+        assert_eq!(CAPITAL.stats(BuildingLevel::Complex).spawn_capacity(), 3);
+        assert_eq!(
+            RALLY_POINT.stats(BuildingLevel::Standard).spawn_capacity(),
+            2
+        );
+        assert_eq!(
+            RALLY_POINT.stats(BuildingLevel::Complex).spawn_capacity(),
+            6
         );
     }
 

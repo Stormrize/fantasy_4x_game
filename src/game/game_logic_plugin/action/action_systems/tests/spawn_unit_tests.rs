@@ -50,22 +50,37 @@ fn capital_hires_helper_on_free_adjacent_tile() {
 }
 
 #[test]
-fn capital_cannot_hire_combat_unit() {
-    let mut world = TestWorld::new(7);
-    let city = pos(3, 3);
-    world.spawn_building(
-        city,
-        PLAYER_ID,
-        human_race(),
-        BuildingType::Capital,
-        BuildingLevel::Standard,
-    );
-    let gold_before = world.player(PLAYER_ID).gold;
+fn capital_hires_combat_unit_at_building_level() {
+    for (building_level, expected_level, expected_cost) in [
+        (BuildingLevel::Standard, UnitLevel::Beginner, 10),
+        (BuildingLevel::Advanced, UnitLevel::Master, 20),
+        (BuildingLevel::Complex, UnitLevel::Holy, 40),
+    ] {
+        let mut world = TestWorld::new(7);
+        let city = pos(3, 3);
+        world.spawn_building(
+            city,
+            PLAYER_ID,
+            human_race(),
+            BuildingType::Capital,
+            building_level,
+        );
+        let gold_before = world.player(PLAYER_ID).gold;
 
-    world.run_action(spawn_unit(city, UnitType::DamageDealer));
+        world.run_action(spawn_unit(city, UnitType::DamageDealer));
 
-    assert!(adjacent_unit(&world, city).is_none());
-    assert_eq!(world.player(PLAYER_ID).gold, gold_before);
+        let (_, entity) = adjacent_unit(&world, city).expect("combat unit should spawn");
+        assert_eq!(
+            world.world.get::<UnitType>(entity),
+            Some(&UnitType::DamageDealer)
+        );
+        assert_eq!(
+            world.world.get::<UnitLevel>(entity).copied(),
+            Some(expected_level),
+            "unit level should match capital level"
+        );
+        assert_eq!(world.player(PLAYER_ID).gold, gold_before - expected_cost);
+    }
 }
 
 #[test]

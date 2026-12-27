@@ -25,10 +25,14 @@ pub const SPAWN_SLOTS: [UnitType; 4] = [
 
 /// Unit types `kind` can hire. An empty slice means the building has no spawn
 /// commands at all.
+///
+/// The capital is the primary spawner and can hire every archetype; captured
+/// cities only hire builders. `RallyPoint` is an extra spawner away from the
+/// capital (or additional capacity).
 pub fn hireable_units(kind: BuildingType) -> &'static [UnitType] {
     match kind {
-        BuildingType::Capital | BuildingType::CapturedCity => &[UnitType::Helper],
-        BuildingType::RallyPoint => &SPAWN_SLOTS,
+        BuildingType::Capital | BuildingType::RallyPoint => &SPAWN_SLOTS,
+        BuildingType::CapturedCity => &[UnitType::Helper],
         _ => &[],
     }
 }
@@ -36,7 +40,7 @@ pub fn hireable_units(kind: BuildingType) -> &'static [UnitType] {
 /// Level of the combat units a `kind` building at `level` produces.
 pub fn spawn_level(kind: BuildingType, level: BuildingLevel) -> Option<UnitLevel> {
     match kind {
-        BuildingType::RallyPoint => Some(match level {
+        BuildingType::Capital | BuildingType::RallyPoint => Some(match level {
             BuildingLevel::Standard => UnitLevel::Beginner,
             BuildingLevel::Advanced => UnitLevel::Master,
             BuildingLevel::Complex => UnitLevel::Holy,
@@ -85,15 +89,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn capital_hires_only_helpers() {
-        assert_eq!(hireable_units(BuildingType::Capital), &[UnitType::Helper]);
+    fn capital_hires_all_archetypes() {
+        assert_eq!(hireable_units(BuildingType::Capital), &SPAWN_SLOTS);
 
         for unit in SPAWN_SLOTS {
             let hired = hire_level(BuildingType::Capital, BuildingLevel::Standard, unit);
-            if unit == UnitType::Helper {
-                assert!(matches!(hired, Some(UnitLevel::Beginner)));
-            } else {
-                assert!(hired.is_none());
+            assert_eq!(hired, Some(UnitLevel::Beginner), "capital slot {unit:?}");
+        }
+    }
+
+    #[test]
+    fn capital_level_selects_unit_level() {
+        let cases = [
+            (BuildingLevel::Standard, UnitLevel::Beginner),
+            (BuildingLevel::Advanced, UnitLevel::Master),
+            (BuildingLevel::Complex, UnitLevel::Holy),
+        ];
+
+        for (building_level, unit_level) in cases {
+            for unit in [UnitType::DamageDealer, UnitType::Support, UnitType::Skill] {
+                let hired = hire_level(BuildingType::Capital, building_level, unit);
+                assert!(
+                    matches!(hired, Some(level) if level == unit_level),
+                    "capital level {building_level:?} must hire {unit_level:?}"
+                );
             }
         }
     }
